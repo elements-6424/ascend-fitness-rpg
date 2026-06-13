@@ -41,6 +41,9 @@ export interface UserProfile {
   stats: Record<ActivityStat, number>;
   titles: string[];
   cosmetics: AvatarCosmetic[];
+  friends: string[];
+  activityLog: FriendActivity[];
+  progressHistory: ProgressMetric[];
 }
 
 export interface SignUpForm {

@@ -6,19 +6,22 @@ import {
   BarChart3,
   Bell,
   Bot,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Dumbbell,
-  Eye,
   Flame,
   HeartPulse,
   LogOut,
   Moon,
   Plus,
   RefreshCcw,
+  Search,
   Shield,
   Sparkles,
   Swords,
   Trophy,
+  UserPlus,
   Users,
   Zap
 } from "lucide-react";
@@ -35,7 +38,7 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import { achievements, friendFeed, initialBoss, initialProfile, initialQuests, progressMetrics, standings, workouts } from "./mockData";
+import { initialBoss, initialQuests, workouts } from "./mockData";
 import {
   applyQuestProgress,
   applyStatGains,
@@ -44,6 +47,7 @@ import {
   coachFeedback,
   createStarterProfile,
   predictedMilestone,
+  profileAchievements,
   questCompletion,
   recoveryLabel,
   unlockProgressionRewards,
@@ -52,9 +56,10 @@ import {
   workoutXp,
   xpPercentage
 } from "./logic";
-import type { AvatarCosmetic, Quest, SignUpForm, UserProfile, Workout } from "./types";
+import type { AvatarCosmetic, FriendActivity, ProgressMetric, Quest, SignUpForm, UserProfile, Workout } from "./types";
 
-const storageKey = "ascend-current-profile";
+const currentProfileKey = "ascend-current-profile-id";
+const usersKey = "ascend-users";
 
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: Activity },
@@ -69,16 +74,23 @@ type NavId = (typeof navItems)[number]["id"];
 
 function App() {
   const [active, setActive] = useState<NavId>("dashboard");
-  const [profile, setProfile] = useState<UserProfile | null>(() => loadStoredProfile());
+  const [users, setUsers] = useState<UserProfile[]>(() => loadUsers());
+  const [profile, setProfile] = useState<UserProfile | null>(() => loadCurrentProfile());
   const [quests, setQuests] = useState(initialQuests);
   const [boss, setBoss] = useState(initialBoss);
   const [selectedWorkout, setSelectedWorkout] = useState(workouts[0]);
   const [selectedCosmetic, setSelectedCosmetic] = useState<AvatarCosmetic | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [feed, setFeed] = useState(friendFeed);
+  const [friendSearch, setFriendSearch] = useState("");
 
   useEffect(() => {
-    if (profile) localStorage.setItem(storageKey, JSON.stringify(profile));
+    if (!profile) return;
+    localStorage.setItem(currentProfileKey, profile.id);
+    setUsers((current) => {
+      const next = upsertUser(current, profile);
+      saveUsers(next);
+      return next;
+    });
   }, [profile]);
 
   useEffect(() => {
@@ -87,30 +99,43 @@ function App() {
 
   if (!profile) {
     return (
-      <SignUpScreen
+      <Onboarding
         theme={theme}
         onThemeToggle={() => setTheme(theme === "dark" ? "light" : "dark")}
         onCreate={(form) => {
           const nextProfile = createStarterProfile(form);
+          const nextUsers = upsertUser(users, nextProfile);
+          saveUsers(nextUsers);
+          localStorage.setItem(currentProfileKey, nextProfile.id);
+          setUsers(nextUsers);
           setProfile(nextProfile);
           setSelectedCosmetic(nextProfile.cosmetics[0]);
-          setFeed([{ id: "welcome", name: "Coach", action: `welcomed ${nextProfile.name} to ASCEND`, xp: 0, timeAgo: "now" }, ...friendFeed.slice(0, 3)]);
-        }}
-        onDemo={() => {
-          setProfile(initialProfile);
-          setSelectedCosmetic(initialProfile.cosmetics[0]);
         }}
       />
     );
   }
 
   const activeProfile = profile;
+  const friends = activeProfile.friends
+    .map((friendId) => users.find((user) => user.id === friendId))
+    .filter((user): user is UserProfile => Boolean(user));
+  const friendActivities = friends.flatMap((friend) => friend.activityLog.map((activity) => ({ ...activity, name: friend.name })));
+  const friendResults = friendSearch.trim()
+    ? users.filter((user) =>
+        user.id !== activeProfile.id &&
+        !activeProfile.friends.includes(user.id) &&
+        user.name.toLowerCase().includes(friendSearch.trim().toLowerCase())
+      )
+    : [];
   const totalStats = Object.values(activeProfile.stats).reduce((sum, value) => sum + value, 0);
   const recovery = recoveryLabel(activeProfile.recoveryScore);
   const coachMessage = coachFeedback(activeProfile, selectedWorkout);
 
+  function persistProfile(nextProfile: UserProfile) {
+    setProfile(nextProfile);
+  }
+
   function completeWorkout(workout: Workout) {
-    const currentName = activeProfile.name;
     const earnedXp = workoutXp(workout);
     const damage = workoutBossDamage(workout);
     const statGains = workoutStatGains(workout);
@@ -121,7 +146,8 @@ function App() {
       if (!current) return current;
       const nextXp = current.xp + earnedXp;
       const levelUp = nextXp >= current.xpToNextLevel;
-      const nextProfile = {
+      const nextStats = applyStatGains(current.stats, statGains);
+      const nextProfile = unlockProgressionRewards({
         ...current,
         level: current.level + (levelUp ? 1 : 0),
         xp: levelUp ? nextXp - current.xpToNextLevel : nextXp,
@@ -129,9 +155,23 @@ function App() {
         coins: current.coins + Math.round(earnedXp / 8),
         streak: current.streak + 1,
         recoveryScore: Math.min(100, Math.max(45, current.recoveryScore - (workout.intensity === "Hard" ? 8 : workout.intensity === "Moderate" ? 5 : -4))),
-        stats: applyStatGains(current.stats, statGains)
-      };
-      return unlockProgressionRewards(nextProfile);
+        stats: nextStats,
+        activityLog: [
+          {
+            id: crypto.randomUUID(),
+            name: current.name,
+            action: `completed ${workout.name}`,
+            xp: earnedXp,
+            timeAgo: "now"
+          },
+          ...current.activityLog
+        ],
+        progressHistory: [
+          ...current.progressHistory,
+          createProgressPoint(current.progressHistory.length + 1, nextStats, current.streak + 1, current.recoveryScore)
+        ]
+      });
+      return nextProfile;
     });
 
     setQuests((current) => {
@@ -147,11 +187,6 @@ function App() {
       health: Math.max(0, current.health - damage),
       contribution: current.contribution + damage
     }));
-
-    setFeed((current) => [
-      { id: crypto.randomUUID(), name: currentName, action: `completed ${workout.name}`, xp: earnedXp, timeAgo: "now" },
-      ...current.slice(0, 3)
-    ]);
   }
 
   function toggleQuest(quest: Quest) {
@@ -160,13 +195,17 @@ function App() {
     );
   }
 
+  function addFriend(friend: UserProfile) {
+    persistProfile({ ...activeProfile, friends: [...activeProfile.friends, friend.id] });
+    setFriendSearch("");
+  }
+
   function signOut() {
-    localStorage.removeItem(storageKey);
+    localStorage.removeItem(currentProfileKey);
     setProfile(null);
     setSelectedCosmetic(null);
     setQuests(initialQuests);
     setBoss(initialBoss);
-    setFeed(friendFeed);
     setActive("dashboard");
   }
 
@@ -205,7 +244,7 @@ function App() {
         <main className="main">
           <header className="topbar">
             <div>
-              <span className="eyebrow">ASCEND / Season 04 / Titan Arena</span>
+              <span className="eyebrow">ASCEND / Personal Season</span>
               <h1>{navItems.find((item) => item.id === active)?.label}</h1>
             </div>
             <div className="topActions">
@@ -219,18 +258,13 @@ function App() {
             </div>
           </header>
 
-          <motion.section
-            key={active}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.32, ease: "easeOut" }}
-          >
+          <motion.section key={active} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.32, ease: "easeOut" }}>
             {active === "dashboard" && (
               <Dashboard
                 profile={activeProfile}
                 quests={quests}
                 boss={boss}
-                feed={feed}
+                friendActivities={friendActivities}
                 selectedWorkout={selectedWorkout}
                 recovery={recovery}
                 coachMessage={coachMessage}
@@ -246,11 +280,20 @@ function App() {
                 onSelectCosmetic={setSelectedCosmetic}
               />
             )}
-            {active === "workouts" && (
-              <Workouts selectedWorkout={selectedWorkout} onSelectWorkout={setSelectedWorkout} onComplete={completeWorkout} />
+            {active === "workouts" && <Workouts selectedWorkout={selectedWorkout} onSelectWorkout={setSelectedWorkout} onComplete={completeWorkout} />}
+            {active === "quests" && <Quests profile={activeProfile} quests={quests} onQuestToggle={toggleQuest} />}
+            {active === "community" && (
+              <Community
+                boss={boss}
+                profile={activeProfile}
+                friends={friends}
+                friendActivities={friendActivities}
+                search={friendSearch}
+                searchResults={friendResults}
+                onSearch={setFriendSearch}
+                onAddFriend={addFriend}
+              />
             )}
-            {active === "quests" && <Quests quests={quests} onQuestToggle={toggleQuest} />}
-            {active === "community" && <Community boss={boss} feed={feed} />}
             {active === "progress" && <Progress profile={activeProfile} />}
           </motion.section>
         </main>
@@ -271,39 +314,87 @@ function App() {
   );
 }
 
-function loadStoredProfile(): UserProfile | null {
+function loadUsers(): UserProfile[] {
   try {
-    const raw = localStorage.getItem(storageKey);
-    return raw ? unlockProgressionRewards(JSON.parse(raw) as UserProfile) : null;
+    const raw = localStorage.getItem(usersKey);
+    return raw ? (JSON.parse(raw) as UserProfile[]).map(unlockProgressionRewards) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveUsers(users: UserProfile[]) {
+  localStorage.setItem(usersKey, JSON.stringify(users));
+}
+
+function upsertUser(users: UserProfile[], profile: UserProfile): UserProfile[] {
+  const existing = users.some((user) => user.id === profile.id);
+  return existing ? users.map((user) => (user.id === profile.id ? profile : user)) : [...users, profile];
+}
+
+function loadCurrentProfile(): UserProfile | null {
+  try {
+    const currentId = localStorage.getItem(currentProfileKey);
+    const users = loadUsers();
+    if (currentId) return users.find((user) => user.id === currentId) ?? null;
+
+    const legacy = localStorage.getItem("ascend-current-profile");
+    if (!legacy) return null;
+    const migrated = unlockProgressionRewards(JSON.parse(legacy) as UserProfile);
+    const safeProfile = {
+      ...migrated,
+      friends: migrated.friends ?? [],
+      activityLog: migrated.activityLog ?? [],
+      progressHistory: migrated.progressHistory ?? []
+    };
+    saveUsers(upsertUser(users, safeProfile));
+    localStorage.setItem(currentProfileKey, safeProfile.id);
+    localStorage.removeItem("ascend-current-profile");
+    return safeProfile;
   } catch {
     return null;
   }
 }
 
-function SignUpScreen({
+function createProgressPoint(index: number, stats: UserProfile["stats"], streak: number, recovery: number): ProgressMetric {
+  return {
+    label: `W${index}`,
+    strength: stats.Strength,
+    endurance: stats.Endurance,
+    consistency: Math.min(100, streak * 8),
+    recovery
+  };
+}
+
+function Onboarding({
   theme,
   onThemeToggle,
-  onCreate,
-  onDemo
+  onCreate
 }: {
   theme: "dark" | "light";
   onThemeToggle: () => void;
   onCreate: (form: SignUpForm) => void;
-  onDemo: () => void;
 }) {
+  const [step, setStep] = useState(0);
   const [form, setForm] = useState<SignUpForm>({
     name: "",
     email: "",
     goal: "Strength",
     experience: "Beginner",
     availableDays: 3,
-    equipment: "Home dumbbells",
+    equipment: "",
     injuries: "None"
   });
   const previewProfile = useMemo(() => createStarterProfile(form), [form]);
+  const totalSteps = 6;
+  const canContinue = step === 0 ? form.name.trim().length > 1 && form.email.includes("@") : true;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (step < totalSteps - 1) {
+      if (canContinue) setStep(step + 1);
+      return;
+    }
     onCreate(form);
   }
 
@@ -318,74 +409,127 @@ function SignUpScreen({
               <span>Fitness RPG</span>
             </div>
           </div>
-          <span className="eyebrow">New account / zero progression</span>
-          <h1>Build a character by building yourself.</h1>
-          <p>Your account starts at level 1 with 0 XP, 0 coins and 0 stats. The coach adapts to your goal, schedule, equipment and injury notes as your avatar evolves.</p>
+          <span className="eyebrow">Step {step + 1} of {totalSteps} / starts at zero</span>
+          <h1>{onboardingCopy[step].headline}</h1>
+          <p>{onboardingCopy[step].body}</p>
           <div className="signupPreview">
             <AvatarStage profile={previewProfile} large />
           </div>
         </section>
 
-        <form className="signupCard" onSubmit={submit}>
+        <form className="signupCard stepped" onSubmit={submit}>
           <div className="panelTitle">
             <div>
               <Shield size={18} />
-              <h2>Create profile</h2>
+              <h2>{onboardingCopy[step].title}</h2>
             </div>
             <button type="button" className="iconButton" onClick={onThemeToggle} aria-label="Toggle theme">
               <Moon size={18} />
             </button>
           </div>
-          <label>
-            Name
-            <input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Your training name" />
-          </label>
-          <label>
-            Email
-            <input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="you@example.com" />
-          </label>
-          <div className="formGrid">
+          <ProgressBar value={Math.round(((step + 1) / totalSteps) * 100)} />
+          {step === 0 && (
+            <>
+              <label>
+                Name
+                <input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Your training name" />
+              </label>
+              <label>
+                Email
+                <input required type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="you@example.com" />
+              </label>
+            </>
+          )}
+          {step === 1 && (
+            <ChoiceGrid
+              value={form.goal}
+              options={["Strength", "Muscle", "Weight loss", "Endurance", "General fitness"]}
+              onChange={(goal) => setForm({ ...form, goal })}
+            />
+          )}
+          {step === 2 && (
+            <ChoiceGrid
+              value={form.experience}
+              options={["Beginner", "Intermediate", "Advanced"]}
+              onChange={(experience) => setForm({ ...form, experience })}
+            />
+          )}
+          {step === 3 && (
             <label>
-              Goal
-              <select value={form.goal} onChange={(event) => setForm({ ...form, goal: event.target.value as SignUpForm["goal"] })}>
-                <option>Strength</option>
-                <option>Muscle</option>
-                <option>Weight loss</option>
-                <option>Endurance</option>
-                <option>General fitness</option>
-              </select>
+              Training days per week
+              <input min={1} max={7} type="range" value={form.availableDays} onChange={(event) => setForm({ ...form, availableDays: Number(event.target.value) })} />
+              <strong className="rangeValue">{form.availableDays} days</strong>
             </label>
+          )}
+          {step === 4 && (
             <label>
-              Experience
-              <select value={form.experience} onChange={(event) => setForm({ ...form, experience: event.target.value as SignUpForm["experience"] })}>
-                <option>Beginner</option>
-                <option>Intermediate</option>
-                <option>Advanced</option>
-              </select>
+              Equipment
+              <textarea value={form.equipment} onChange={(event) => setForm({ ...form, equipment: event.target.value })} placeholder="Full gym, dumbbells, bodyweight, treadmill..." />
             </label>
+          )}
+          {step === 5 && (
+            <label>
+              Injury notes
+              <textarea value={form.injuries} onChange={(event) => setForm({ ...form, injuries: event.target.value })} placeholder="None, knee sensitivity, shoulder history..." />
+            </label>
+          )}
+          <div className="onboardingActions">
+            <button className="secondaryButton" type="button" disabled={step === 0} onClick={() => setStep(Math.max(0, step - 1))}>
+              <ChevronLeft size={18} />
+              Back
+            </button>
+            <button className="primaryButton" type="submit" disabled={!canContinue}>
+              {step === totalSteps - 1 ? <Sparkles size={18} /> : <ChevronRight size={18} />}
+              {step === totalSteps - 1 ? "Start from zero" : "Continue"}
+            </button>
           </div>
-          <label>
-            Training days per week
-            <input min={1} max={7} type="number" value={form.availableDays} onChange={(event) => setForm({ ...form, availableDays: Number(event.target.value) })} />
-          </label>
-          <label>
-            Equipment
-            <input value={form.equipment} onChange={(event) => setForm({ ...form, equipment: event.target.value })} placeholder="Full gym, dumbbells, bodyweight..." />
-          </label>
-          <label>
-            Injury notes
-            <textarea value={form.injuries} onChange={(event) => setForm({ ...form, injuries: event.target.value })} placeholder="None, knee sensitivity, shoulder history..." />
-          </label>
-          <button className="primaryButton" type="submit">
-            <Sparkles size={18} />
-            Start from zero
-          </button>
-          <button className="secondaryButton" type="button" onClick={onDemo}>
-            <Eye size={18} />
-            View demo profile
-          </button>
         </form>
       </main>
+    </div>
+  );
+}
+
+const onboardingCopy = [
+  {
+    title: "Create identity",
+    headline: "Your account begins at level 1.",
+    body: "ASCEND will not preload fake progress. Your XP, stats, rewards and social graph start empty and build from your actions."
+  },
+  {
+    title: "Choose goal",
+    headline: "Pick the path your coach should bias toward.",
+    body: "This tunes recommendations without giving you any gameplay advantage."
+  },
+  {
+    title: "Set experience",
+    headline: "Training age changes the advice.",
+    body: "Beginner plans emphasize consistency, while advanced plans assume more tolerance for load and complexity."
+  },
+  {
+    title: "Weekly rhythm",
+    headline: "How many days can you really train?",
+    body: "The coach will shape feedback around sustainable frequency instead of pretending every week is perfect."
+  },
+  {
+    title: "Equipment",
+    headline: "Tell ASCEND what tools you have.",
+    body: "Your coach can suggest better substitutions when it knows your setup."
+  },
+  {
+    title: "Recovery flags",
+    headline: "Protect the body you are leveling.",
+    body: "Injury notes influence coach feedback and keep recommendations grounded."
+  }
+];
+
+function ChoiceGrid<T extends string>({ value, options, onChange }: { value: T; options: T[]; onChange: (value: T) => void }) {
+  return (
+    <div className="choiceGrid">
+      {options.map((option) => (
+        <button type="button" key={option} className={value === option ? "choice active" : "choice"} onClick={() => onChange(option)}>
+          {option}
+        </button>
+      ))}
     </div>
   );
 }
@@ -394,7 +538,7 @@ function Dashboard({
   profile,
   quests,
   boss,
-  feed,
+  friendActivities,
   selectedWorkout,
   recovery,
   coachMessage,
@@ -404,7 +548,7 @@ function Dashboard({
   profile: UserProfile;
   quests: Quest[];
   boss: typeof initialBoss;
-  feed: typeof friendFeed;
+  friendActivities: FriendActivity[];
   selectedWorkout: Workout;
   recovery: string;
   coachMessage: string;
@@ -418,7 +562,7 @@ function Dashboard({
       <section className="heroPanel">
         <div className="heroCopy">
           <span className="eyebrow">Level {profile.level} / {evolution.stage} evolution</span>
-          <h2>Train today. Move the world boss. Unlock the next legend.</h2>
+          <h2>Train today. Build your stats. Let the character catch up.</h2>
           <div className="xpBlock">
             <div className="rowBetween">
               <span>{profile.xp.toLocaleString()} XP</span>
@@ -458,7 +602,7 @@ function Dashboard({
 
       <section className="panel eventPanel">
         <PanelTitle icon={Swords} title={boss.name} action={boss.endsIn} />
-        <p>Community boss in {boss.region}. Every kilo, kilometre and minute contributes damage.</p>
+        <p>Community boss in {boss.region}. Your real workouts contribute damage.</p>
         <ProgressBar value={bossHealthPercentage(boss)} reverse />
         <div className="rowBetween">
           <span>{boss.health.toLocaleString()} HP remaining</span>
@@ -467,37 +611,17 @@ function Dashboard({
       </section>
 
       <section className="panel feedPanel">
-        <PanelTitle icon={Users} title="Friend activity" action="Live" />
-        {feed.map((item) => (
-          <div className="feedItem" key={item.id}>
-            <div className="avatarTiny">{item.name[0]}</div>
-            <div>
-              <strong>{item.name}</strong>
-              <span>{item.action}</span>
-            </div>
-            <em>{item.xp ? `+${item.xp} XP` : item.timeAgo}</em>
-          </div>
-        ))}
+        <PanelTitle icon={Users} title="Friend activity" action={friendActivities.length ? "Live" : "No data"} />
+        {friendActivities.length ? (
+          friendActivities.map((item) => <ActivityRow item={item} key={item.id} />)
+        ) : (
+          <EmptyState title="No friend activity yet" body="Add friends in Social to see their real activity here." />
+        )}
       </section>
 
       <section className="panel chartPanel">
-        <PanelTitle icon={BarChart3} title="Recent progression" action="6 days" />
-        <ResponsiveContainer width="100%" height={230}>
-          <AreaChart data={progressMetrics}>
-            <defs>
-              <linearGradient id="strength" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="5%" stopColor="#75f4c8" stopOpacity={0.8} />
-                <stop offset="95%" stopColor="#75f4c8" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-            <XAxis dataKey="label" stroke="var(--muted-text)" />
-            <YAxis hide />
-            <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", color: "var(--text)" }} />
-            <Area type="monotone" dataKey="strength" stroke="#75f4c8" fill="url(#strength)" />
-            <Line type="monotone" dataKey="endurance" stroke="#8fb7ff" strokeWidth={2} />
-          </AreaChart>
-        </ResponsiveContainer>
+        <PanelTitle icon={BarChart3} title="Recent progression" action={profile.progressHistory.length ? `${profile.progressHistory.length} sessions` : "No data"} />
+        {profile.progressHistory.length ? <ProgressChart data={profile.progressHistory} /> : <EmptyState title="No progression chart yet" body="Complete workouts to create your own chart data." />}
       </section>
 
       <section className="panel coachPanel">
@@ -553,11 +677,7 @@ function Profile({
         <PanelTitle icon={Trophy} title="Cosmetic vault" action="Earned only" />
         <div className="cosmeticGrid">
           {profile.cosmetics.map((cosmetic) => (
-            <button
-              key={cosmetic.id}
-              className={`cosmetic ${selectedCosmetic.id === cosmetic.id ? "selected" : ""} ${!cosmetic.unlocked ? "locked" : ""}`}
-              onClick={() => onSelectCosmetic(cosmetic)}
-            >
+            <button key={cosmetic.id} className={`cosmetic ${selectedCosmetic.id === cosmetic.id ? "selected" : ""} ${!cosmetic.unlocked ? "locked" : ""}`} onClick={() => onSelectCosmetic(cosmetic)}>
               <span>{cosmetic.slot}</span>
               <strong>{cosmetic.name}</strong>
               <em>{cosmetic.rarity}</em>
@@ -570,15 +690,7 @@ function Profile({
   );
 }
 
-function Workouts({
-  selectedWorkout,
-  onSelectWorkout,
-  onComplete
-}: {
-  selectedWorkout: Workout;
-  onSelectWorkout: (workout: Workout) => void;
-  onComplete: (workout: Workout) => void;
-}) {
+function Workouts({ selectedWorkout, onSelectWorkout, onComplete }: { selectedWorkout: Workout; onSelectWorkout: (workout: Workout) => void; onComplete: (workout: Workout) => void }) {
   const categories = ["All", ...Array.from(new Set(workouts.map((workout) => workout.category)))];
   const [filter, setFilter] = useState("All");
   const visible = filter === "All" ? workouts : workouts.filter((workout) => workout.category === filter);
@@ -625,7 +737,9 @@ function Workouts({
   );
 }
 
-function Quests({ quests, onQuestToggle }: { quests: Quest[]; onQuestToggle: (quest: Quest) => void }) {
+function Quests({ profile, quests, onQuestToggle }: { profile: UserProfile; quests: Quest[]; onQuestToggle: (quest: Quest) => void }) {
+  const achievements = profileAchievements(profile);
+
   return (
     <div className="twoColumn">
       <section className="panel">
@@ -642,7 +756,7 @@ function Quests({ quests, onQuestToggle }: { quests: Quest[]; onQuestToggle: (qu
         </div>
       </section>
       <section className="panel">
-        <PanelTitle icon={Trophy} title="Achievements" action="Collection" />
+        <PanelTitle icon={Trophy} title="Achievements" action="Your data" />
         <div className="achievementList">
           {achievements.map((achievement) => (
             <div className={`achievement ${achievement.unlocked ? "unlocked" : ""}`} key={achievement.id}>
@@ -660,16 +774,54 @@ function Quests({ quests, onQuestToggle }: { quests: Quest[]; onQuestToggle: (qu
   );
 }
 
-function Community({ boss, feed }: { boss: typeof initialBoss; feed: typeof friendFeed }) {
+function Community({
+  boss,
+  profile,
+  friends,
+  friendActivities,
+  search,
+  searchResults,
+  onSearch,
+  onAddFriend
+}: {
+  boss: typeof initialBoss;
+  profile: UserProfile;
+  friends: UserProfile[];
+  friendActivities: FriendActivity[];
+  search: string;
+  searchResults: UserProfile[];
+  onSearch: (value: string) => void;
+  onAddFriend: (friend: UserProfile) => void;
+}) {
+  const leaderboard = friends.length ? [profile, ...friends].sort((a, b) => b.xp + b.level * 1000 - (a.xp + a.level * 1000)) : [];
+
   return (
     <div className="twoColumn">
+      <section className="panel wide">
+        <PanelTitle icon={UserPlus} title="Add friends" action="Local users only" />
+        <label className="searchBox">
+          <Search size={18} />
+          <input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Search by user name" />
+        </label>
+        {search.trim() && !searchResults.length && <EmptyState title="No users found" body="Only real local accounts created on this device can appear here." />}
+        <div className="friendGrid">
+          {searchResults.map((result) => (
+            <button className="friendCard" key={result.id} onClick={() => onAddFriend(result)}>
+              <AvatarStage profile={result} />
+              <strong>{result.name}</strong>
+              <span>Level {result.level} / {avatarEvolution(result).stage}</span>
+              <small>Add friend</small>
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="panel wide">
         <PanelTitle icon={Swords} title="Community boss battle" action={boss.endsIn} />
         <div className="bossArena">
           <div className="bossOrb"><Swords size={58} /></div>
           <div>
             <h2>{boss.name}</h2>
-            <p>All squads are pushing the Titan Arena health bar down together. Your contribution is locked to real activity.</p>
+            <p>Boss damage comes from completed workouts. Friend comparison unlocks after you add friends.</p>
             <ProgressBar value={bossHealthPercentage(boss)} reverse />
             <div className="rowBetween">
               <span>{boss.contribution.toLocaleString()} personal damage</span>
@@ -679,43 +831,43 @@ function Community({ boss, feed }: { boss: typeof initialBoss; feed: typeof frie
         </div>
       </section>
       <section className="panel">
-        <PanelTitle icon={ChevronUp} title="Diamond league" action="Weekly" />
-        <div className="leaderboard">
-          {standings.map((standing) => (
-            <div className="standing" key={standing.name}>
-              <strong>#{standing.rank}</strong>
-              <span>{standing.name}</span>
-              <em>{standing.score.toLocaleString()} XP</em>
-              <small>{standing.change > 0 ? `+${standing.change}` : standing.change}</small>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="panel">
-        <PanelTitle icon={Users} title="Social feed" action="Squad" />
-        {feed.map((item) => (
-          <div className="feedItem" key={item.id}>
-            <div className="avatarTiny">{item.name[0]}</div>
-            <div>
-              <strong>{item.name}</strong>
-              <span>{item.action}</span>
-            </div>
-            <em>{item.timeAgo}</em>
+        <PanelTitle icon={ChevronUp} title="Friend leaderboard" action={leaderboard.length ? "Unlocked" : "No data"} />
+        {leaderboard.length ? (
+          <div className="leaderboard">
+            {leaderboard.map((standing, index) => (
+              <div className="standing" key={standing.id}>
+                <strong>#{index + 1}</strong>
+                <span>{standing.name}</span>
+                <em>{(standing.xp + standing.level * 1000).toLocaleString()} score</em>
+              </div>
+            ))}
           </div>
-        ))}
+        ) : (
+          <EmptyState title="No friend leaderboard yet" body="Add friends before social rankings appear." />
+        )}
       </section>
       <section className="panel">
-        <PanelTitle icon={Zap} title="Duels" action="Open challenges" />
-        <div className="duelCard">
-          <strong>Theo challenged you</strong>
-          <span>Highest bench volume before Sunday night.</span>
-          <button className="primaryButton">Accept duel</button>
-        </div>
-        <div className="duelCard">
-          <strong>Fantasy fitness league</strong>
-          <span>You are projected 62 points ahead this week.</span>
-          <button className="secondaryButton">View roster</button>
-        </div>
+        <PanelTitle icon={Users} title="Friend activity" action={friendActivities.length ? "Live" : "No data"} />
+        {friendActivities.length ? friendActivities.map((item) => <ActivityRow item={item} key={item.id} />) : <EmptyState title="No friend activity yet" body="Friend workouts will appear here after they exist." />}
+      </section>
+      <section className="panel wide">
+        <PanelTitle icon={Trophy} title="Friend profiles" action={friends.length ? `${friends.length} added` : "No data"} />
+        {friends.length ? (
+          <div className="friendGrid">
+            {friends.map((friend) => (
+              <article className="friendProfile" key={friend.id}>
+                <AvatarStage profile={friend} />
+                <div>
+                  <strong>{friend.name}</strong>
+                  <span>Level {friend.level} / {avatarEvolution(friend).stage}</span>
+                  <small>{profileAchievements(friend).filter((achievement) => achievement.unlocked).length} achievements unlocked</small>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="No friend profiles yet" body="Search for existing local users and add them to reveal their profile data." />
+        )}
       </section>
     </div>
   );
@@ -727,40 +879,24 @@ function Progress({ profile }: { profile: UserProfile }) {
   return (
     <div className="twoColumn">
       <section className="panel wide">
-        <PanelTitle icon={BarChart3} title="Training analytics" action="Projected" />
-        <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={progressMetrics}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-            <XAxis dataKey="label" stroke="var(--muted-text)" />
-            <YAxis stroke="var(--muted-text)" />
-            <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", color: "var(--text)" }} />
-            <Line type="monotone" dataKey="strength" stroke="#75f4c8" strokeWidth={3} />
-            <Line type="monotone" dataKey="endurance" stroke="#8fb7ff" strokeWidth={3} />
-            <Line type="monotone" dataKey="consistency" stroke="#ffd166" strokeWidth={3} />
-            <Line type="monotone" dataKey="recovery" stroke="#ff8fab" strokeWidth={3} />
-          </LineChart>
-        </ResponsiveContainer>
+        <PanelTitle icon={BarChart3} title="Training analytics" action={profile.progressHistory.length ? "Your sessions" : "No data"} />
+        {profile.progressHistory.length ? <ProgressLineChart data={profile.progressHistory} /> : <EmptyState title="No analytics yet" body="Complete workouts to create real progress data." />}
       </section>
       <section className="panel">
-        <PanelTitle icon={Trophy} title="Milestone predictions" action="AI estimates" />
-        <div className="predictionList">
-          <Prediction label="Level 30" value={predictedMilestone(profile.level, 1.2, 30)} />
-          <Prediction label="Next evolution" value={evolution.next} />
-          <Prediction label="Diamond promotion lock" value={predictedMilestone(profile.xp, 950, 15000)} />
-        </div>
+        <PanelTitle icon={Trophy} title="Milestone predictions" action={profile.progressHistory.length ? "Based on activity" : "Waiting"} />
+        {profile.progressHistory.length ? (
+          <div className="predictionList">
+            <Prediction label="Level 30" value={predictedMilestone(profile.level, 1.2, 30)} />
+            <Prediction label="Next evolution" value={evolution.next} />
+            <Prediction label="Diamond promotion lock" value={predictedMilestone(profile.xp, 950, 15000)} />
+          </div>
+        ) : (
+          <EmptyState title="No projections yet" body="ASCEND waits for your own activity before projecting milestones." />
+        )}
       </section>
       <section className="panel wide">
-        <PanelTitle icon={Activity} title="Weekly training load" action="Balanced" />
-        <ResponsiveContainer width="100%" height={250}>
-          <BarChart data={progressMetrics}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-            <XAxis dataKey="label" stroke="var(--muted-text)" />
-            <YAxis hide />
-            <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", color: "var(--text)" }} />
-            <Bar dataKey="strength" fill="#75f4c8" radius={[6, 6, 0, 0]} />
-            <Bar dataKey="endurance" fill="#8fb7ff" radius={[6, 6, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+        <PanelTitle icon={Activity} title="Training load" action={profile.progressHistory.length ? "Personal" : "No data"} />
+        {profile.progressHistory.length ? <ProgressBarChart data={profile.progressHistory} /> : <EmptyState title="No training load yet" body="Your completed sessions will populate this chart." />}
       </section>
     </div>
   );
@@ -772,19 +908,113 @@ function AvatarStage({ profile, selectedCosmetic, large = false }: { profile: Us
   return (
     <div className={`${large ? "avatarStage large" : "avatarStage"} ${evolution.stage.toLowerCase()} ${evolution.dominant.toLowerCase()}`}>
       <div className="avatarGlow" />
-      <div className="avatarBody">
-        <div className="avatarHead" />
-        <div className="avatarTorso">
-          <div className="avatarCore"><Shield size={large ? 32 : 24} /></div>
-          <div className="avatarArm left" />
-          <div className="avatarArm right" />
-          <div className="avatarLeg left" />
-          <div className="avatarLeg right" />
+      <div className="avatarModel">
+        <div className="avatarShadow" />
+        <div className="characterHead">
+          <div className="characterHair" />
+          <div className="characterFace">
+            <span />
+            <span />
+          </div>
+        </div>
+        <div className="characterNeck" />
+        <div className="characterTorso">
+          <div className="chestPlate">
+            <Shield size={large ? 34 : 24} />
+          </div>
+          <div className="pauldron left" />
+          <div className="pauldron right" />
+          <div className="arm upper left" />
+          <div className="arm upper right" />
+          <div className="arm lower left" />
+          <div className="arm lower right" />
+          <div className="gauntlet left" />
+          <div className="gauntlet right" />
+          <div className="belt" />
+          <div className="leg left" />
+          <div className="leg right" />
+          <div className="boot left" />
+          <div className="boot right" />
           <div className="avatarAura" />
         </div>
         <strong>{profile.name}</strong>
         <span>{selectedCosmetic?.name ?? profile.cosmetics[0]?.name} / {evolution.stage}</span>
       </div>
+    </div>
+  );
+}
+
+function ProgressChart({ data }: { data: ProgressMetric[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={230}>
+      <AreaChart data={data}>
+        <defs>
+          <linearGradient id="strength" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="5%" stopColor="#75f4c8" stopOpacity={0.8} />
+            <stop offset="95%" stopColor="#75f4c8" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+        <XAxis dataKey="label" stroke="var(--muted-text)" />
+        <YAxis hide />
+        <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", color: "var(--text)" }} />
+        <Area type="monotone" dataKey="strength" stroke="#75f4c8" fill="url(#strength)" />
+        <Line type="monotone" dataKey="endurance" stroke="#8fb7ff" strokeWidth={2} />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ProgressLineChart({ data }: { data: ProgressMetric[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <LineChart data={data}>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+        <XAxis dataKey="label" stroke="var(--muted-text)" />
+        <YAxis stroke="var(--muted-text)" />
+        <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", color: "var(--text)" }} />
+        <Line type="monotone" dataKey="strength" stroke="#75f4c8" strokeWidth={3} />
+        <Line type="monotone" dataKey="endurance" stroke="#8fb7ff" strokeWidth={3} />
+        <Line type="monotone" dataKey="consistency" stroke="#ffd166" strokeWidth={3} />
+        <Line type="monotone" dataKey="recovery" stroke="#ff8fab" strokeWidth={3} />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ProgressBarChart({ data }: { data: ProgressMetric[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={250}>
+      <BarChart data={data}>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+        <XAxis dataKey="label" stroke="var(--muted-text)" />
+        <YAxis hide />
+        <Tooltip contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", color: "var(--text)" }} />
+        <Bar dataKey="strength" fill="#75f4c8" radius={[6, 6, 0, 0]} />
+        <Bar dataKey="endurance" fill="#8fb7ff" radius={[6, 6, 0, 0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ActivityRow({ item }: { item: FriendActivity }) {
+  return (
+    <div className="feedItem">
+      <div className="avatarTiny">{item.name[0]}</div>
+      <div>
+        <strong>{item.name}</strong>
+        <span>{item.action}</span>
+      </div>
+      <em>{item.xp ? `+${item.xp} XP` : item.timeAgo}</em>
+    </div>
+  );
+}
+
+function EmptyState({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="emptyState">
+      <strong>{title}</strong>
+      <span>{body}</span>
     </div>
   );
 }

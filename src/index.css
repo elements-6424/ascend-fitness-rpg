@@ -296,6 +296,136 @@ button {
   gap: 12px;
 }
 
+.signupCard.stepped {
+  min-height: 560px;
+  align-content: start;
+}
+
+.choiceGrid {
+  display: grid;
+  gap: 10px;
+}
+
+.choice {
+  min-height: 58px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  text-align: left;
+  padding: 0 16px;
+  font-weight: 900;
+}
+
+.choice.active {
+  border-color: var(--accent);
+  background: rgba(117, 244, 200, 0.14);
+  color: var(--accent);
+}
+
+.onboardingActions {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.rangeValue {
+  color: var(--accent);
+  font-size: 1.4rem;
+}
+
+.searchBox {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  margin-bottom: 14px;
+}
+
+.searchBox input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  background: transparent;
+}
+
+.emptyState {
+  min-height: 132px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 18px;
+  text-align: center;
+}
+
+.emptyState strong {
+  color: var(--text);
+}
+
+.emptyState span {
+  color: var(--muted-text);
+  line-height: 1.5;
+}
+
+.friendGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.friendCard,
+.friendProfile {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 14px;
+  text-align: left;
+}
+
+.friendCard {
+  display: grid;
+  gap: 10px;
+}
+
+.friendCard .avatarStage,
+.friendProfile .avatarStage {
+  min-height: 190px;
+}
+
+.friendCard strong,
+.friendCard span,
+.friendCard small,
+.friendProfile strong,
+.friendProfile span,
+.friendProfile small {
+  display: block;
+}
+
+.friendCard span,
+.friendCard small,
+.friendProfile span,
+.friendProfile small {
+  color: var(--muted-text);
+}
+
+.friendProfile {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
 .main {
   padding: 24px;
   padding-bottom: 34px;
@@ -361,6 +491,12 @@ button {
   color: var(--text);
   border: 1px solid var(--line);
   padding: 0 14px;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
 }
 
 .dashboardGrid {
@@ -1047,6 +1183,312 @@ button {
 
 .mobileNav {
   display: none;
+}
+
+.avatarStage {
+  perspective: 900px;
+}
+
+.avatarModel {
+  position: relative;
+  width: min(82%, 330px);
+  min-height: 300px;
+  display: grid;
+  place-items: center;
+  align-content: end;
+  gap: 7px;
+  padding: 12px 18px 18px;
+  text-align: center;
+  transform: rotateX(4deg) rotateY(-7deg);
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease, filter 0.35s ease;
+}
+
+.avatarModel strong {
+  font-size: 1.25rem;
+  margin-top: 3px;
+}
+
+.avatarModel span {
+  color: var(--muted-text);
+  font-size: 0.84rem;
+}
+
+.avatarShadow {
+  position: absolute;
+  bottom: 44px;
+  width: 170px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.38), transparent 70%);
+  transform: translateZ(-70px);
+}
+
+.characterHead {
+  position: relative;
+  z-index: 6;
+  width: 78px;
+  height: 86px;
+  border-radius: 34px 34px 30px 30px;
+  background:
+    radial-gradient(circle at 36% 36%, rgba(255, 255, 255, 0.82), transparent 7%),
+    linear-gradient(135deg, #f0caa4, #9b674c);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset -12px -10px 0 rgba(0, 0, 0, 0.14), 0 18px 34px rgba(0, 0, 0, 0.22);
+}
+
+.characterHair {
+  position: absolute;
+  top: -7px;
+  left: 7px;
+  right: 7px;
+  height: 28px;
+  border-radius: 28px 28px 12px 12px;
+  background: linear-gradient(135deg, #192234, #4c5f8d);
+}
+
+.characterFace {
+  position: absolute;
+  top: 38px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.characterFace span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #101828;
+}
+
+.characterNeck {
+  width: 28px;
+  height: 18px;
+  margin-top: -5px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #b98263, #7b4e3e);
+}
+
+.characterTorso {
+  position: relative;
+  width: 184px;
+  height: 230px;
+  transform-style: preserve-3d;
+}
+
+.chestPlate {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 0;
+  width: 108px;
+  height: 132px;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  border-radius: 38px 38px 22px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--accent);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.28), transparent 38%),
+    linear-gradient(135deg, #222a3e, #0e1423);
+  box-shadow: inset -16px -16px 0 rgba(0, 0, 0, 0.16), 0 24px 44px rgba(0, 0, 0, 0.26);
+}
+
+.pauldron,
+.gauntlet,
+.boot,
+.arm,
+.leg,
+.belt {
+  position: absolute;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent));
+  box-shadow: inset -8px -8px 0 rgba(0, 0, 0, 0.16);
+}
+
+.pauldron {
+  z-index: 5;
+  top: 9px;
+  width: 46px;
+  height: 34px;
+  border-radius: 22px 22px 12px 12px;
+}
+
+.pauldron.left {
+  left: 12px;
+  transform: rotate(-18deg);
+}
+
+.pauldron.right {
+  right: 12px;
+  transform: rotate(18deg);
+}
+
+.arm.upper {
+  top: 42px;
+  width: 28px;
+  height: 76px;
+  border-radius: 999px;
+}
+
+.arm.upper.left {
+  left: 18px;
+  transform: rotate(12deg);
+}
+
+.arm.upper.right {
+  right: 18px;
+  transform: rotate(-12deg);
+}
+
+.arm.lower {
+  top: 105px;
+  width: 25px;
+  height: 68px;
+  border-radius: 999px;
+}
+
+.arm.lower.left {
+  left: 12px;
+  transform: rotate(-7deg);
+}
+
+.arm.lower.right {
+  right: 12px;
+  transform: rotate(7deg);
+}
+
+.gauntlet {
+  top: 162px;
+  width: 34px;
+  height: 30px;
+  border-radius: 12px;
+}
+
+.gauntlet.left {
+  left: 5px;
+}
+
+.gauntlet.right {
+  right: 5px;
+}
+
+.belt {
+  z-index: 5;
+  left: 50%;
+  top: 120px;
+  width: 116px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1e293b, var(--accent-3), #1e293b);
+}
+
+.leg {
+  top: 136px;
+  width: 38px;
+  height: 82px;
+  border-radius: 18px;
+}
+
+.leg.left {
+  left: 52px;
+}
+
+.leg.right {
+  right: 52px;
+}
+
+.boot {
+  bottom: 0;
+  width: 46px;
+  height: 28px;
+  border-radius: 10px 10px 16px 16px;
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+}
+
+.boot.left {
+  left: 44px;
+}
+
+.boot.right {
+  right: 44px;
+}
+
+.avatarStage .avatarAura {
+  position: absolute;
+  z-index: 1;
+  inset: -12px 4px 20px;
+  border-radius: 45%;
+  border: 1px solid rgba(117, 244, 200, 0.45);
+  filter: blur(1px);
+  opacity: 0.08;
+}
+
+.avatarStage.initiate .avatarModel {
+  transform: rotateX(4deg) rotateY(-7deg) scale(1.04);
+}
+
+.avatarStage.adept .avatarModel {
+  transform: rotateX(4deg) rotateY(-7deg) scale(1.08);
+  filter: drop-shadow(0 20px 38px rgba(117, 244, 200, 0.18));
+}
+
+.avatarStage.vanguard .avatarModel,
+.avatarStage.ascendant .avatarModel {
+  transform: rotateX(4deg) rotateY(-7deg) scale(1.13);
+  filter: drop-shadow(0 28px 54px rgba(255, 209, 102, 0.22));
+}
+
+.avatarStage.adept .avatarAura,
+.avatarStage.vanguard .avatarAura,
+.avatarStage.ascendant .avatarAura {
+  opacity: 0.75;
+}
+
+.avatarStage.vanguard .chestPlate::before,
+.avatarStage.ascendant .chestPlate::before {
+  content: "";
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  width: 104px;
+  height: 28px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 10px 10px;
+  background: linear-gradient(90deg, transparent, var(--accent-3), transparent);
+}
+
+.avatarStage.ascendant .characterTorso::after {
+  content: "";
+  position: absolute;
+  inset: -24px 10px 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.avatarStage.strength .chestPlate,
+.avatarStage.power .chestPlate {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.28), transparent 38%),
+    linear-gradient(135deg, #4d2232, #20101b);
+}
+
+.avatarStage.endurance .chestPlate,
+.avatarStage.stamina .chestPlate {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.28), transparent 38%),
+    linear-gradient(135deg, #203a62, #101827);
+}
+
+.avatarStage.flexibility .chestPlate,
+.avatarStage.vitality .chestPlate,
+.avatarStage.agility .chestPlate {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.28), transparent 38%),
+    linear-gradient(135deg, #1d4b43, #10231f);
 }
 
 @media (max-width: 1120px) {

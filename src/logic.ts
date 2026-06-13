@@ -91,7 +91,10 @@ export function createStarterProfile(form: SignUpForm): UserProfile {
       { id: "novice-blade", name: "Wooden Focus Blade", slot: "Weapon", rarity: "Common", unlocked: false, source: "Reach level 3" },
       { id: "ember-plate", name: "Ember Plate", slot: "Armour", rarity: "Rare", unlocked: false, source: "Reach 50 total stat power" },
       { id: "aura-stride", name: "Aura Stride", slot: "Animation", rarity: "Epic", unlocked: false, source: "Reach Vanguard evolution" }
-    ]
+    ],
+    friends: [],
+    activityLog: [],
+    progressHistory: []
   };
 }
 
@@ -164,4 +167,46 @@ export function coachFeedback(profile: UserProfile, selectedWorkout: Workout): s
       : "Balance the push, run and mobility sessions so consistency stays higher than intensity spikes.";
 
   return `${profile.name}, your ${top.toLowerCase()} path is forming at ${evolution.stage} evolution. ${goalNote} ${frequencyNote} ${injuryNote} Recommended next workout: ${selectedWorkout.name}.`;
+}
+
+export function profileAchievements(profile: UserProfile) {
+  const totalStats = Object.values(profile.stats).reduce((sum, value) => sum + value, 0);
+  return [
+    {
+      id: "first-session",
+      title: "First Session",
+      description: "Complete your first workout.",
+      rarity: "Common" as const,
+      unlocked: profile.activityLog.length >= 1,
+      progress: Math.min(profile.activityLog.length, 1),
+      target: 1
+    },
+    {
+      id: "consistency-flame",
+      title: "Consistency Flame",
+      description: "Build a seven-day streak.",
+      rarity: "Rare" as const,
+      unlocked: profile.streak >= 7,
+      progress: Math.min(profile.streak, 7),
+      target: 7
+    },
+    {
+      id: "stat-awakening",
+      title: "Stat Awakening",
+      description: "Reach 50 total stat power.",
+      rarity: "Epic" as const,
+      unlocked: totalStats >= 50,
+      progress: Math.min(totalStats, 50),
+      target: 50
+    },
+    {
+      id: "vanguard-form",
+      title: "Vanguard Form",
+      description: "Reach Vanguard avatar evolution.",
+      rarity: "Legendary" as const,
+      unlocked: ["Vanguard", "Ascendant"].includes(avatarEvolution(profile).stage),
+      progress: avatarEvolution(profile).stage === "Seed" ? 0 : avatarEvolution(profile).stage === "Initiate" ? 1 : avatarEvolution(profile).stage === "Adept" ? 2 : 3,
+      target: 3
+    }
+  ];
 }
