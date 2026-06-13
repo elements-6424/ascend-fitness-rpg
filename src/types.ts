@@ -12,6 +12,7 @@ export type QuestRewardType = "XP" | "Coins" | "Cosmetic" | "Title" | "Loot";
 export type AchievementRarity = "Common" | "Rare" | "Epic" | "Legendary";
 export type FitnessGoal = "Strength" | "Muscle" | "Weight loss" | "Endurance" | "General fitness";
 export type ExperienceLevel = "Beginner" | "Intermediate" | "Advanced";
+export type CharacterGender = "Male" | "Female";
 
 export interface AvatarCosmetic {
   id: string;
@@ -26,6 +27,8 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  password: string;
+  gender: CharacterGender;
   archetype: string;
   goal: FitnessGoal;
   experience: ExperienceLevel;
@@ -44,16 +47,31 @@ export interface UserProfile {
   friends: string[];
   activityLog: FriendActivity[];
   progressHistory: ProgressMetric[];
+  customWorkouts: Workout[];
 }
 
 export interface SignUpForm {
   name: string;
   email: string;
+  password: string;
+  gender: CharacterGender;
   goal: FitnessGoal;
   experience: ExperienceLevel;
   availableDays: number;
   equipment: string;
   injuries: string;
+}
+
+export interface ExerciseDefinition {
+  id: string;
+  name: string;
+  category: string;
+  defaultSets: number;
+  defaultReps?: number;
+  defaultWeightKg?: number;
+  defaultDistanceKm?: number;
+  defaultTimeMin?: number;
+  defaultRestSec: number;
 }
 
 export interface ExerciseSet {
@@ -107,16 +125,6 @@ export interface FriendActivity {
   action: string;
   xp: number;
   timeAgo: string;
-}
-
-export interface BossEvent {
-  name: string;
-  region: string;
-  health: number;
-  maxHealth: number;
-  contribution: number;
-  reward: string;
-  endsIn: string;
 }
 
 export interface LeagueStanding {

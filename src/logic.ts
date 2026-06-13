@@ -1,4 +1,4 @@
-import type { ActivityStat, BossEvent, SignUpForm, Quest, UserProfile, Workout } from "./types";
+import type { ActivityStat, SignUpForm, Quest, UserProfile, Workout } from "./types";
 
 export function xpPercentage(profile: Pick<UserProfile, "xp" | "xpToNextLevel">): number {
   return Math.min(100, Math.round((profile.xp / profile.xpToNextLevel) * 100));
@@ -15,10 +15,6 @@ export function questCompletion(quest: Pick<Quest, "progress" | "target">): numb
   return Math.min(100, Math.round((quest.progress / quest.target) * 100));
 }
 
-export function bossHealthPercentage(event: Pick<BossEvent, "health" | "maxHealth">): number {
-  return Math.max(0, Math.round((event.health / event.maxHealth) * 100));
-}
-
 export function workoutXp(workout: Workout): number {
   const intensityMultiplier = workout.intensity === "Hard" ? 12 : workout.intensity === "Moderate" ? 9 : 6;
   const setLoad = workout.exercises.reduce((total, exercise) => {
@@ -29,17 +25,6 @@ export function workoutXp(workout: Workout): number {
   }, 0);
 
   return Math.round(workout.durationMin * intensityMultiplier + setLoad);
-}
-
-export function workoutBossDamage(workout: Workout): number {
-  return Math.round(
-    workout.exercises.reduce((total, exercise) => {
-      const volume = (exercise.weightKg ?? 0) * (exercise.reps ?? 0) * exercise.sets;
-      const distance = (exercise.distanceKm ?? 0) * 800;
-      const time = (exercise.timeMin ?? 0) * 15;
-      return total + volume + distance + time;
-    }, 0)
-  );
 }
 
 export function applyQuestProgress(quests: Quest[], metric: Quest["linkedMetric"], amount: number): Quest[] {
@@ -72,6 +57,8 @@ export function createStarterProfile(form: SignUpForm): UserProfile {
     id: `user-${Date.now()}`,
     name: form.name.trim() || "New Ascender",
     email: form.email.trim(),
+    password: form.password,
+    gender: form.gender,
     archetype: "Unawakened",
     goal: form.goal,
     experience: form.experience,
@@ -87,14 +74,26 @@ export function createStarterProfile(form: SignUpForm): UserProfile {
     stats: { ...zeroStats },
     titles: ["New Ascender"],
     cosmetics: [
-      { id: "starter-cloth", name: "Training Wraps", slot: "Clothing", rarity: "Common", unlocked: true, source: "Starter account" },
-      { id: "novice-blade", name: "Wooden Focus Blade", slot: "Weapon", rarity: "Common", unlocked: false, source: "Reach level 3" },
-      { id: "ember-plate", name: "Ember Plate", slot: "Armour", rarity: "Rare", unlocked: false, source: "Reach 50 total stat power" },
-      { id: "aura-stride", name: "Aura Stride", slot: "Animation", rarity: "Epic", unlocked: false, source: "Reach Vanguard evolution" }
+      { id: "training-wraps", name: "Training Wraps", slot: "Clothing", rarity: "Common", unlocked: true, source: "Starter account" },
+      { id: "disciplined-kit", name: "Disciplined Training Kit", slot: "Clothing", rarity: "Common", unlocked: false, source: "Reach level 10" },
+      { id: "dedicated-harness", name: "Dedicated Harness", slot: "Clothing", rarity: "Rare", unlocked: false, source: "Reach level 25" },
+      { id: "elite-shadow-cloak", name: "Elite Shadow Cloak", slot: "Armour", rarity: "Epic", unlocked: false, source: "Reach level 50" },
+      { id: "champion-plate", name: "Champion Plate", slot: "Armour", rarity: "Epic", unlocked: false, source: "Reach level 75" },
+      { id: "legend-warplate", name: "Legend Warplate", slot: "Armour", rarity: "Legendary", unlocked: false, source: "Reach level 100" },
+      { id: "wooden-focus-blade", name: "Wooden Focus Blade", slot: "Weapon", rarity: "Common", unlocked: false, source: "Reach level 3" },
+      { id: "tempo-blade", name: "Tempo Blade", slot: "Weapon", rarity: "Rare", unlocked: false, source: "Complete 5 workouts" },
+      { id: "aether-greatsword", name: "Aether Greatsword", slot: "Weapon", rarity: "Legendary", unlocked: false, source: "Reach 200 stat power" },
+      { id: "spark-aura", name: "Spark Aura", slot: "Animation", rarity: "Rare", unlocked: false, source: "Reach 25 stat power" },
+      { id: "storm-aura", name: "Storm Aura", slot: "Animation", rarity: "Epic", unlocked: false, source: "Reach Elite evolution" },
+      { id: "legend-flame", name: "Legend Flame", slot: "Animation", rarity: "Legendary", unlocked: false, source: "Reach Legend evolution" },
+      { id: "iron-crown", name: "Iron Crown", slot: "Title", rarity: "Epic", unlocked: false, source: "Reach 14 day streak" },
+      { id: "ember-companion", name: "Ember Companion", slot: "Pet", rarity: "Rare", unlocked: false, source: "Complete 10 workouts" },
+      { id: "victory-surge", name: "Victory Surge", slot: "Emote", rarity: "Rare", unlocked: false, source: "Add a friend" }
     ],
     friends: [],
     activityLog: [],
-    progressHistory: []
+    progressHistory: [],
+    customWorkouts: []
   };
 }
 
@@ -120,19 +119,25 @@ export function dominantStat(stats: Record<ActivityStat, number>): ActivityStat 
 }
 
 export function avatarEvolution(profile: Pick<UserProfile, "level" | "stats">): {
-  stage: "Seed" | "Initiate" | "Adept" | "Vanguard" | "Ascendant";
+  stage: "Beginner" | "Disciplined" | "Dedicated" | "Elite" | "Champion" | "Legend";
   next: string;
   percent: number;
   dominant: ActivityStat;
 } {
   const total = Object.values(profile.stats).reduce((sum, value) => sum + value, 0);
-  const score = total + profile.level * 4;
-  const stage = score >= 260 ? "Ascendant" : score >= 150 ? "Vanguard" : score >= 70 ? "Adept" : score >= 20 ? "Initiate" : "Seed";
-  const nextTarget = stage === "Seed" ? 20 : stage === "Initiate" ? 70 : stage === "Adept" ? 150 : stage === "Vanguard" ? 260 : score;
+  const score = total + profile.level * 5;
+  const stage =
+    profile.level >= 100 || score >= 600 ? "Legend" :
+    profile.level >= 75 || score >= 430 ? "Champion" :
+    profile.level >= 50 || score >= 280 ? "Elite" :
+    profile.level >= 25 || score >= 150 ? "Dedicated" :
+    profile.level >= 10 || score >= 55 ? "Disciplined" :
+    "Beginner";
+  const nextTarget = stage === "Beginner" ? 55 : stage === "Disciplined" ? 150 : stage === "Dedicated" ? 280 : stage === "Elite" ? 430 : stage === "Champion" ? 600 : score;
   return {
     stage,
-    next: stage === "Ascendant" ? "Max evolution reached" : `${Math.max(0, nextTarget - score)} power to next evolution`,
-    percent: stage === "Ascendant" ? 100 : Math.min(100, Math.round((score / nextTarget) * 100)),
+    next: stage === "Legend" ? "Max evolution reached" : `${Math.max(0, nextTarget - score)} power to next evolution`,
+    percent: stage === "Legend" ? 100 : Math.min(100, Math.round((score / nextTarget) * 100)),
     dominant: dominantStat(profile.stats)
   };
 }
@@ -141,13 +146,24 @@ export function unlockProgressionRewards(profile: UserProfile): UserProfile {
   const total = Object.values(profile.stats).reduce((sum, value) => sum + value, 0);
   const evolution = avatarEvolution(profile);
   const cosmetics = profile.cosmetics.map((cosmetic) => {
-    if (cosmetic.id === "novice-blade" && profile.level >= 3) return { ...cosmetic, unlocked: true };
-    if (cosmetic.id === "ember-plate" && total >= 50) return { ...cosmetic, unlocked: true };
-    if (cosmetic.id === "aura-stride" && (evolution.stage === "Vanguard" || evolution.stage === "Ascendant")) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "disciplined-kit" && profile.level >= 10) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "dedicated-harness" && profile.level >= 25) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "elite-shadow-cloak" && profile.level >= 50) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "champion-plate" && profile.level >= 75) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "legend-warplate" && profile.level >= 100) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "wooden-focus-blade" && profile.level >= 3) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "tempo-blade" && profile.activityLog.length >= 5) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "aether-greatsword" && total >= 200) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "spark-aura" && total >= 25) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "storm-aura" && ["Elite", "Champion", "Legend"].includes(evolution.stage)) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "legend-flame" && evolution.stage === "Legend") return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "iron-crown" && profile.streak >= 14) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "ember-companion" && profile.activityLog.length >= 10) return { ...cosmetic, unlocked: true };
+    if (cosmetic.id === "victory-surge" && profile.friends.length >= 1) return { ...cosmetic, unlocked: true };
     return cosmetic;
   });
   const titles = new Set(profile.titles);
-  if (evolution.stage !== "Seed") titles.add(`${evolution.stage} ${evolution.dominant}`);
+  if (evolution.stage !== "Beginner") titles.add(`${evolution.stage} ${evolution.dominant}`);
   return { ...profile, archetype: `${evolution.dominant} ${evolution.stage}`, cosmetics, titles: Array.from(titles) };
 }
 
@@ -166,7 +182,7 @@ export function coachFeedback(profile: UserProfile, selectedWorkout: Workout): s
       ? "Prioritize the push session next and add load only if the final set stays technically clean."
       : "Balance the push, run and mobility sessions so consistency stays higher than intensity spikes.";
 
-  return `${profile.name}, your ${top.toLowerCase()} path is forming at ${evolution.stage} evolution. ${goalNote} ${frequencyNote} ${injuryNote} Recommended next workout: ${selectedWorkout.name}.`;
+  return `${profile.name}, your ${top.toLowerCase()} path is at ${evolution.stage}. ${goalNote} ${frequencyNote} ${injuryNote} Recommended next workout: ${selectedWorkout.name}.`;
 }
 
 export function profileAchievements(profile: UserProfile) {
@@ -201,11 +217,11 @@ export function profileAchievements(profile: UserProfile) {
     },
     {
       id: "vanguard-form",
-      title: "Vanguard Form",
-      description: "Reach Vanguard avatar evolution.",
+      title: "Elite Form",
+      description: "Reach Elite avatar evolution.",
       rarity: "Legendary" as const,
-      unlocked: ["Vanguard", "Ascendant"].includes(avatarEvolution(profile).stage),
-      progress: avatarEvolution(profile).stage === "Seed" ? 0 : avatarEvolution(profile).stage === "Initiate" ? 1 : avatarEvolution(profile).stage === "Adept" ? 2 : 3,
+      unlocked: ["Elite", "Champion", "Legend"].includes(avatarEvolution(profile).stage),
+      progress: avatarEvolution(profile).stage === "Beginner" ? 0 : avatarEvolution(profile).stage === "Disciplined" ? 1 : avatarEvolution(profile).stage === "Dedicated" ? 2 : 3,
       target: 3
     }
   ];

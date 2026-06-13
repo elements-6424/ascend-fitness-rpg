@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyStatGains, applyQuestProgress, avatarEvolution, bossHealthPercentage, coachFeedback, createStarterProfile, recoveryLabel, workoutBossDamage, workoutXp, xpPercentage } from "./logic";
-import { initialBoss, initialProfile, initialQuests, workouts } from "./mockData";
+import { applyStatGains, applyQuestProgress, avatarEvolution, coachFeedback, createStarterProfile, recoveryLabel, workoutXp, xpPercentage } from "./logic";
+import { initialProfile, initialQuests, workouts } from "./mockData";
 
 describe("ASCEND progression logic", () => {
   it("calculates XP progress without exceeding 100%", () => {
@@ -18,22 +18,21 @@ describe("ASCEND progression logic", () => {
   it("applies quest progress to matching metrics only", () => {
     const updated = applyQuestProgress(initialQuests, "workouts", 1);
     expect(updated.find((quest) => quest.id === "q1")?.progress).toBe(1);
-    expect(updated.find((quest) => quest.id === "q2")?.progress).toBe(7200);
+    expect(updated.find((quest) => quest.id === "q2")?.progress).toBe(0);
   });
 
-  it("calculates boss damage and workout XP from workout content", () => {
-    expect(workoutXp(workouts[0])).toBeGreaterThan(workoutXp(workouts[2]));
-    expect(workoutBossDamage(workouts[0])).toBeGreaterThan(workoutBossDamage(workouts[2]));
-  });
-
-  it("calculates boss health remaining", () => {
-    expect(bossHealthPercentage(initialBoss)).toBe(74);
+  it("calculates workout XP from workout content", () => {
+    const recoveryWorkout = workouts.find((workout) => workout.category === "Recovery");
+    expect(recoveryWorkout).toBeDefined();
+    expect(workoutXp(workouts[0])).toBeGreaterThan(workoutXp(recoveryWorkout!));
   });
 
   it("creates new users at zero progression", () => {
     const profile = createStarterProfile({
       name: "Sam",
       email: "sam@example.com",
+      password: "demo",
+      gender: "Male",
       goal: "Strength",
       experience: "Beginner",
       availableDays: 3,

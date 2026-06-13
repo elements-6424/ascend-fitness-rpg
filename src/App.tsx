@@ -12,14 +12,15 @@ import {
   Dumbbell,
   Flame,
   HeartPulse,
+  Lock,
   LogOut,
   Moon,
   Plus,
   RefreshCcw,
+  Save,
   Search,
   Shield,
   Sparkles,
-  Swords,
   Trophy,
   UserPlus,
   Users,
@@ -38,12 +39,11 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import { initialBoss, initialQuests, workouts } from "./mockData";
+import { exerciseCatalog, initialQuests, workouts } from "./mockData";
 import {
   applyQuestProgress,
   applyStatGains,
   avatarEvolution,
-  bossHealthPercentage,
   coachFeedback,
   createStarterProfile,
   predictedMilestone,
@@ -51,12 +51,11 @@ import {
   questCompletion,
   recoveryLabel,
   unlockProgressionRewards,
-  workoutBossDamage,
   workoutStatGains,
   workoutXp,
   xpPercentage
 } from "./logic";
-import type { AvatarCosmetic, FriendActivity, ProgressMetric, Quest, SignUpForm, UserProfile, Workout } from "./types";
+import type { AvatarCosmetic, ExerciseSet, FriendActivity, ProgressMetric, Quest, SignUpForm, UserProfile, Workout } from "./types";
 
 const currentProfileKey = "ascend-current-profile-id";
 const usersKey = "ascend-users";
@@ -77,7 +76,6 @@ function App() {
   const [users, setUsers] = useState<UserProfile[]>(() => loadUsers());
   const [profile, setProfile] = useState<UserProfile | null>(() => loadCurrentProfile());
   const [quests, setQuests] = useState(initialQuests);
-  const [boss, setBoss] = useState(initialBoss);
   const [selectedWorkout, setSelectedWorkout] = useState(workouts[0]);
   const [selectedCosmetic, setSelectedCosmetic] = useState<AvatarCosmetic | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -111,6 +109,12 @@ function App() {
           setProfile(nextProfile);
           setSelectedCosmetic(nextProfile.cosmetics[0]);
         }}
+        users={users}
+        onLogin={(nextProfile) => {
+          localStorage.setItem(currentProfileKey, nextProfile.id);
+          setProfile(nextProfile);
+          setSelectedCosmetic(nextProfile.cosmetics.find((cosmetic) => cosmetic.unlocked) ?? nextProfile.cosmetics[0]);
+        }}
       />
     );
   }
@@ -137,7 +141,6 @@ function App() {
 
   function completeWorkout(workout: Workout) {
     const earnedXp = workoutXp(workout);
-    const damage = workoutBossDamage(workout);
     const statGains = workoutStatGains(workout);
     const volume = workout.exercises.reduce((total, exercise) => total + (exercise.weightKg ?? 0) * (exercise.reps ?? 0) * exercise.sets, 0);
     const distance = workout.exercises.reduce((total, exercise) => total + (exercise.distanceKm ?? 0), 0);
@@ -182,11 +185,6 @@ function App() {
       return updated;
     });
 
-    setBoss((current) => ({
-      ...current,
-      health: Math.max(0, current.health - damage),
-      contribution: current.contribution + damage
-    }));
   }
 
   function toggleQuest(quest: Quest) {
@@ -205,7 +203,6 @@ function App() {
     setProfile(null);
     setSelectedCosmetic(null);
     setQuests(initialQuests);
-    setBoss(initialBoss);
     setActive("dashboard");
   }
 
@@ -263,7 +260,6 @@ function App() {
               <Dashboard
                 profile={activeProfile}
                 quests={quests}
-                boss={boss}
                 friendActivities={friendActivities}
                 selectedWorkout={selectedWorkout}
                 recovery={recovery}
@@ -276,15 +272,26 @@ function App() {
               <Profile
                 profile={activeProfile}
                 totalStats={totalStats}
-                selectedCosmetic={selectedCosmetic ?? activeProfile.cosmetics[0]}
+                selectedCosmetic={selectedCosmetic ?? activeProfile.cosmetics.find((cosmetic) => cosmetic.unlocked) ?? activeProfile.cosmetics[0]}
                 onSelectCosmetic={setSelectedCosmetic}
               />
             )}
-            {active === "workouts" && <Workouts selectedWorkout={selectedWorkout} onSelectWorkout={setSelectedWorkout} onComplete={completeWorkout} />}
+            {active === "workouts" && (
+              <Workouts
+                profile={activeProfile}
+                selectedWorkout={selectedWorkout}
+                onSelectWorkout={setSelectedWorkout}
+                onComplete={completeWorkout}
+                onSaveCustom={(workout) => {
+                  const nextProfile = { ...activeProfile, customWorkouts: [...activeProfile.customWorkouts, workout] };
+                  persistProfile(nextProfile);
+                  setSelectedWorkout(workout);
+                }}
+              />
+            )}
             {active === "quests" && <Quests profile={activeProfile} quests={quests} onQuestToggle={toggleQuest} />}
             {active === "community" && (
               <Community
-                boss={boss}
                 profile={activeProfile}
                 friends={friends}
                 friendActivities={friendActivities}
@@ -317,7 +324,7 @@ function App() {
 function loadUsers(): UserProfile[] {
   try {
     const raw = localStorage.getItem(usersKey);
-    return raw ? (JSON.parse(raw) as UserProfile[]).map(unlockProgressionRewards) : [];
+    return raw ? (JSON.parse(raw) as UserProfile[]).map(normalizeProfile).map(unlockProgressionRewards) : [];
   } catch {
     return [];
   }
@@ -340,7 +347,7 @@ function loadCurrentProfile(): UserProfile | null {
 
     const legacy = localStorage.getItem("ascend-current-profile");
     if (!legacy) return null;
-    const migrated = unlockProgressionRewards(JSON.parse(legacy) as UserProfile);
+    const migrated = unlockProgressionRewards(normalizeProfile(JSON.parse(legacy) as UserProfile));
     const safeProfile = {
       ...migrated,
       friends: migrated.friends ?? [],
@@ -356,6 +363,39 @@ function loadCurrentProfile(): UserProfile | null {
   }
 }
 
+function normalizeProfile(profile: UserProfile): UserProfile {
+  const starterCosmetics = createStarterProfile({
+    name: profile.name,
+    email: profile.email,
+    password: profile.password ?? "",
+    gender: profile.gender ?? "Female",
+    goal: profile.goal,
+    experience: profile.experience,
+    availableDays: profile.availableDays,
+    equipment: profile.equipment,
+    injuries: profile.injuries
+  }).cosmetics;
+  const existingCosmetics = profile.cosmetics ?? [];
+  const mergedCosmetics = [
+    ...starterCosmetics.map((cosmetic) => {
+      const existing = existingCosmetics.find((item) => item.id === cosmetic.id);
+      return existing ? { ...cosmetic, ...existing } : cosmetic;
+    }),
+    ...existingCosmetics.filter((cosmetic) => !starterCosmetics.some((item) => item.id === cosmetic.id))
+  ];
+
+  return {
+    ...profile,
+    password: profile.password ?? "",
+    gender: profile.gender ?? "Female",
+    friends: profile.friends ?? [],
+    activityLog: profile.activityLog ?? [],
+    progressHistory: profile.progressHistory ?? [],
+    customWorkouts: profile.customWorkouts ?? [],
+    cosmetics: mergedCosmetics
+  };
+}
+
 function createProgressPoint(index: number, stats: UserProfile["stats"], streak: number, recovery: number): ProgressMetric {
   return {
     label: `W${index}`,
@@ -369,16 +409,26 @@ function createProgressPoint(index: number, stats: UserProfile["stats"], streak:
 function Onboarding({
   theme,
   onThemeToggle,
-  onCreate
+  onCreate,
+  users,
+  onLogin
 }: {
   theme: "dark" | "light";
   onThemeToggle: () => void;
   onCreate: (form: SignUpForm) => void;
+  users: UserProfile[];
+  onLogin: (profile: UserProfile) => void;
 }) {
+  const [mode, setMode] = useState<"login" | "create">(users.length ? "login" : "create");
   const [step, setStep] = useState(0);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
   const [form, setForm] = useState<SignUpForm>({
     name: "",
     email: "",
+    password: "",
+    gender: "Female",
     goal: "Strength",
     experience: "Beginner",
     availableDays: 3,
@@ -386,11 +436,23 @@ function Onboarding({
     injuries: "None"
   });
   const previewProfile = useMemo(() => createStarterProfile(form), [form]);
-  const totalSteps = 6;
-  const canContinue = step === 0 ? form.name.trim().length > 1 && form.email.includes("@") : true;
+  const totalSteps = 8;
+  const canContinue =
+    step === 0 ? form.name.trim().length > 1 && form.email.includes("@") :
+    step === 1 ? form.password.length >= 4 :
+    true;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mode === "login") {
+      const match = users.find((user) => user.email.toLowerCase() === loginEmail.trim().toLowerCase() && user.password === loginPassword);
+      if (!match) {
+        setLoginError("No saved account matched those details.");
+        return;
+      }
+      onLogin(match);
+      return;
+    }
     if (step < totalSteps - 1) {
       if (canContinue) setStep(step + 1);
       return;
@@ -409,9 +471,9 @@ function Onboarding({
               <span>Fitness RPG</span>
             </div>
           </div>
-          <span className="eyebrow">Step {step + 1} of {totalSteps} / starts at zero</span>
-          <h1>{onboardingCopy[step].headline}</h1>
-          <p>{onboardingCopy[step].body}</p>
+          <span className="eyebrow">{mode === "login" ? "Saved account" : `Step ${step + 1} of ${totalSteps}`} / progress persists</span>
+          <h1>{mode === "login" ? "Welcome back to your character." : onboardingCopy[step].headline}</h1>
+          <p>{mode === "login" ? "Log back into a saved local account to continue with the same XP, stats, cosmetics, friends and custom workouts." : onboardingCopy[step].body}</p>
           <div className="signupPreview">
             <AvatarStage profile={previewProfile} large />
           </div>
@@ -421,14 +483,37 @@ function Onboarding({
           <div className="panelTitle">
             <div>
               <Shield size={18} />
-              <h2>{onboardingCopy[step].title}</h2>
+              <h2>{mode === "login" ? "Log in" : onboardingCopy[step].title}</h2>
             </div>
             <button type="button" className="iconButton" onClick={onThemeToggle} aria-label="Toggle theme">
               <Moon size={18} />
             </button>
           </div>
-          <ProgressBar value={Math.round(((step + 1) / totalSteps) * 100)} />
-          {step === 0 && (
+          {users.length > 0 && (
+            <div className="authSwitch">
+              <button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Log in</button>
+              <button type="button" className={mode === "create" ? "active" : ""} onClick={() => setMode("create")}>Create new</button>
+            </div>
+          )}
+          {mode === "login" && (
+            <>
+              <label>
+                Email
+                <input required type="email" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="you@example.com" />
+              </label>
+              <label>
+                Password
+                <input required type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} placeholder="Your saved password" />
+              </label>
+              {loginError && <div className="formError">{loginError}</div>}
+              <button className="primaryButton" type="submit">
+                <LogOut size={18} />
+                Log in
+              </button>
+            </>
+          )}
+          {mode === "create" && <ProgressBar value={Math.round(((step + 1) / totalSteps) * 100)} />}
+          {mode === "create" && step === 0 && (
             <>
               <label>
                 Name
@@ -440,40 +525,49 @@ function Onboarding({
               </label>
             </>
           )}
-          {step === 1 && (
+          {mode === "create" && step === 1 && (
+            <label>
+              Password
+              <input required type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder="At least 4 characters" />
+            </label>
+          )}
+          {mode === "create" && step === 2 && (
+            <ChoiceGrid value={form.gender} options={["Female", "Male"]} onChange={(gender) => setForm({ ...form, gender })} />
+          )}
+          {mode === "create" && step === 3 && (
             <ChoiceGrid
               value={form.goal}
               options={["Strength", "Muscle", "Weight loss", "Endurance", "General fitness"]}
               onChange={(goal) => setForm({ ...form, goal })}
             />
           )}
-          {step === 2 && (
+          {mode === "create" && step === 4 && (
             <ChoiceGrid
               value={form.experience}
               options={["Beginner", "Intermediate", "Advanced"]}
               onChange={(experience) => setForm({ ...form, experience })}
             />
           )}
-          {step === 3 && (
+          {mode === "create" && step === 5 && (
             <label>
               Training days per week
               <input min={1} max={7} type="range" value={form.availableDays} onChange={(event) => setForm({ ...form, availableDays: Number(event.target.value) })} />
               <strong className="rangeValue">{form.availableDays} days</strong>
             </label>
           )}
-          {step === 4 && (
+          {mode === "create" && step === 6 && (
             <label>
               Equipment
               <textarea value={form.equipment} onChange={(event) => setForm({ ...form, equipment: event.target.value })} placeholder="Full gym, dumbbells, bodyweight, treadmill..." />
             </label>
           )}
-          {step === 5 && (
+          {mode === "create" && step === 7 && (
             <label>
               Injury notes
               <textarea value={form.injuries} onChange={(event) => setForm({ ...form, injuries: event.target.value })} placeholder="None, knee sensitivity, shoulder history..." />
             </label>
           )}
-          <div className="onboardingActions">
+          {mode === "create" && <div className="onboardingActions">
             <button className="secondaryButton" type="button" disabled={step === 0} onClick={() => setStep(Math.max(0, step - 1))}>
               <ChevronLeft size={18} />
               Back
@@ -482,7 +576,7 @@ function Onboarding({
               {step === totalSteps - 1 ? <Sparkles size={18} /> : <ChevronRight size={18} />}
               {step === totalSteps - 1 ? "Start from zero" : "Continue"}
             </button>
-          </div>
+          </div>}
         </form>
       </main>
     </div>
@@ -492,8 +586,18 @@ function Onboarding({
 const onboardingCopy = [
   {
     title: "Create identity",
-    headline: "Your account begins at level 1.",
-    body: "ASCEND will not preload fake progress. Your XP, stats, rewards and social graph start empty and build from your actions."
+    headline: "Create the athlete behind the avatar.",
+    body: "Your account begins at level 1 with no prefilled progress. Everything that appears later comes from saved activity."
+  },
+  {
+    title: "Secure account",
+    headline: "Make progress recoverable.",
+    body: "Use this password to log back into your saved local account without losing XP, cosmetics, friends or custom workouts."
+  },
+  {
+    title: "Character body",
+    headline: "Choose the base character model.",
+    body: "Male and female characters follow the same progression ladder, with armor and aura upgrades as your level rises."
   },
   {
     title: "Choose goal",
@@ -537,7 +641,6 @@ function ChoiceGrid<T extends string>({ value, options, onChange }: { value: T; 
 function Dashboard({
   profile,
   quests,
-  boss,
   friendActivities,
   selectedWorkout,
   recovery,
@@ -547,7 +650,6 @@ function Dashboard({
 }: {
   profile: UserProfile;
   quests: Quest[];
-  boss: typeof initialBoss;
   friendActivities: FriendActivity[];
   selectedWorkout: Workout;
   recovery: string;
@@ -583,7 +685,7 @@ function Dashboard({
 
       <MetricCard icon={Trophy} label="Next evolution" value={evolution.stage} detail={evolution.next} />
       <MetricCard icon={HeartPulse} label="Recovery" value={recovery} detail={`${profile.recoveryScore}/100 - ${profile.goal} plan`} />
-      <MetricCard icon={Swords} label="Boss health" value={`${bossHealthPercentage(boss)}%`} detail={`${boss.contribution.toLocaleString()} damage contributed`} />
+      <MetricCard icon={Sparkles} label="Unlocked cosmetics" value={`${profile.cosmetics.filter((cosmetic) => cosmetic.unlocked).length}`} detail={`${profile.cosmetics.length} total cosmetics in vault`} />
 
       <section className="panel questsPanel">
         <PanelTitle icon={BadgeCheck} title="Daily quests" action="Tap to toggle" />
@@ -597,16 +699,6 @@ function Dashboard({
               <ProgressRing value={questCompletion(quest)} />
             </button>
           ))}
-        </div>
-      </section>
-
-      <section className="panel eventPanel">
-        <PanelTitle icon={Swords} title={boss.name} action={boss.endsIn} />
-        <p>Community boss in {boss.region}. Your real workouts contribute damage.</p>
-        <ProgressBar value={bossHealthPercentage(boss)} reverse />
-        <div className="rowBetween">
-          <span>{boss.health.toLocaleString()} HP remaining</span>
-          <strong>{boss.reward}</strong>
         </div>
       </section>
 
@@ -677,11 +769,18 @@ function Profile({
         <PanelTitle icon={Trophy} title="Cosmetic vault" action="Earned only" />
         <div className="cosmeticGrid">
           {profile.cosmetics.map((cosmetic) => (
-            <button key={cosmetic.id} className={`cosmetic ${selectedCosmetic.id === cosmetic.id ? "selected" : ""} ${!cosmetic.unlocked ? "locked" : ""}`} onClick={() => onSelectCosmetic(cosmetic)}>
+            <button
+              key={cosmetic.id}
+              className={`cosmetic ${selectedCosmetic.id === cosmetic.id ? "selected" : ""} ${!cosmetic.unlocked ? "locked" : ""}`}
+              onClick={() => cosmetic.unlocked && onSelectCosmetic(cosmetic)}
+              disabled={!cosmetic.unlocked}
+              aria-label={cosmetic.unlocked ? `Equip ${cosmetic.name}` : `${cosmetic.name} locked`}
+            >
               <span>{cosmetic.slot}</span>
               <strong>{cosmetic.name}</strong>
               <em>{cosmetic.rarity}</em>
               <small>{cosmetic.source}</small>
+              {!cosmetic.unlocked && <b className="lockBadge"><Lock size={14} /> Locked</b>}
             </button>
           ))}
         </div>
@@ -690,10 +789,63 @@ function Profile({
   );
 }
 
-function Workouts({ selectedWorkout, onSelectWorkout, onComplete }: { selectedWorkout: Workout; onSelectWorkout: (workout: Workout) => void; onComplete: (workout: Workout) => void }) {
-  const categories = ["All", ...Array.from(new Set(workouts.map((workout) => workout.category)))];
+function Workouts({
+  profile,
+  selectedWorkout,
+  onSelectWorkout,
+  onComplete,
+  onSaveCustom
+}: {
+  profile: UserProfile;
+  selectedWorkout: Workout;
+  onSelectWorkout: (workout: Workout) => void;
+  onComplete: (workout: Workout) => void;
+  onSaveCustom: (workout: Workout) => void;
+}) {
+  const allWorkouts = [...workouts, ...profile.customWorkouts];
+  const categories = ["All", ...Array.from(new Set(allWorkouts.map((workout) => workout.category)))];
   const [filter, setFilter] = useState("All");
-  const visible = filter === "All" ? workouts : workouts.filter((workout) => workout.category === filter);
+  const [customName, setCustomName] = useState("My Custom Session");
+  const [selectedExerciseId, setSelectedExerciseId] = useState(exerciseCatalog[0].id);
+  const [customExercises, setCustomExercises] = useState<ExerciseSet[]>([]);
+  const visible = filter === "All" ? allWorkouts : allWorkouts.filter((workout) => workout.category === filter);
+  const selectedExercise = exerciseCatalog.find((exercise) => exercise.id === selectedExerciseId) ?? exerciseCatalog[0];
+
+  function addCustomExercise() {
+    const exercise: ExerciseSet = {
+      id: `custom-ex-${Date.now()}`,
+      exercise: selectedExercise.name,
+      sets: selectedExercise.defaultSets,
+      reps: selectedExercise.defaultReps,
+      weightKg: selectedExercise.defaultWeightKg,
+      distanceKm: selectedExercise.defaultDistanceKm,
+      timeMin: selectedExercise.defaultTimeMin,
+      restSec: selectedExercise.defaultRestSec,
+      method: "Straight"
+    };
+    setCustomExercises((current) => [...current, exercise]);
+  }
+
+  function saveCustomWorkout() {
+    if (!customExercises.length) return;
+    const durationMin = Math.max(
+      12,
+      Math.round(customExercises.reduce((total, exercise) => total + (exercise.timeMin ?? exercise.sets * 4) + exercise.restSec / 60, 0))
+    );
+    const workout: Workout = {
+      id: `custom-${Date.now()}`,
+      name: customName.trim() || "Custom Session",
+      category: "Custom",
+      durationMin,
+      intensity: "Moderate",
+      publicRating: 0,
+      exercises: customExercises
+    };
+    onSaveCustom(workout);
+    setCustomName("My Custom Session");
+    setCustomExercises([]);
+    setFilter("Custom");
+  }
 
   return (
     <div className="twoColumn">
@@ -731,6 +883,39 @@ function Workouts({ selectedWorkout, onSelectWorkout, onComplete }: { selectedWo
           <button className="secondaryButton"><RefreshCcw size={16} /> Duplicate</button>
           <button className="secondaryButton">Share</button>
           <button className="primaryButton" onClick={() => onComplete(selectedWorkout)}><Zap size={16} /> Complete</button>
+        </div>
+      </section>
+      <section className="panel wide customBuilder">
+        <PanelTitle icon={Save} title="Create custom workout" action={`${exerciseCatalog.length} exercises`} />
+        <div className="customControls">
+          <label>
+            Workout name
+            <input value={customName} onChange={(event) => setCustomName(event.target.value)} />
+          </label>
+          <label>
+            Exercise library
+            <select value={selectedExerciseId} onChange={(event) => setSelectedExerciseId(event.target.value)}>
+              {exerciseCatalog.map((exercise) => (
+                <option value={exercise.id} key={exercise.id}>{exercise.name} / {exercise.category}</option>
+              ))}
+            </select>
+          </label>
+          <button className="secondaryButton" type="button" onClick={addCustomExercise}><Plus size={16} /> Add exercise</button>
+        </div>
+        <div className="customExerciseStack">
+          {customExercises.length ? customExercises.map((exercise) => (
+            <div className="exerciseItem" key={exercise.id}>
+              <strong>{exercise.exercise}</strong>
+              <span>{exercise.sets} sets {exercise.reps ? `x ${exercise.reps}` : ""} {exercise.weightKg ? `@ ${exercise.weightKg} kg` : ""}</span>
+              <small>{exercise.distanceKm ? `${exercise.distanceKm} km ` : ""}{exercise.timeMin ? `${exercise.timeMin} min ` : ""}{exercise.method} / {exercise.restSec}s rest</small>
+            </div>
+          )) : <EmptyState title="No custom exercises yet" body="Choose movements from the library, add them here, then save the workout to your account." />}
+        </div>
+        <div className="builderActions">
+          <button className="primaryButton" type="button" disabled={!customExercises.length} onClick={saveCustomWorkout}>
+            <Save size={16} />
+            Save workout
+          </button>
         </div>
       </section>
     </div>
@@ -775,7 +960,6 @@ function Quests({ profile, quests, onQuestToggle }: { profile: UserProfile; ques
 }
 
 function Community({
-  boss,
   profile,
   friends,
   friendActivities,
@@ -784,7 +968,6 @@ function Community({
   onSearch,
   onAddFriend
 }: {
-  boss: typeof initialBoss;
   profile: UserProfile;
   friends: UserProfile[];
   friendActivities: FriendActivity[];
@@ -813,21 +996,6 @@ function Community({
               <small>Add friend</small>
             </button>
           ))}
-        </div>
-      </section>
-      <section className="panel wide">
-        <PanelTitle icon={Swords} title="Community boss battle" action={boss.endsIn} />
-        <div className="bossArena">
-          <div className="bossOrb"><Swords size={58} /></div>
-          <div>
-            <h2>{boss.name}</h2>
-            <p>Boss damage comes from completed workouts. Friend comparison unlocks after you add friends.</p>
-            <ProgressBar value={bossHealthPercentage(boss)} reverse />
-            <div className="rowBetween">
-              <span>{boss.contribution.toLocaleString()} personal damage</span>
-              <strong>{boss.reward}</strong>
-            </div>
-          </div>
         </div>
       </section>
       <section className="panel">
@@ -904,9 +1072,10 @@ function Progress({ profile }: { profile: UserProfile }) {
 
 function AvatarStage({ profile, selectedCosmetic, large = false }: { profile: UserProfile; selectedCosmetic?: AvatarCosmetic; large?: boolean }) {
   const evolution = avatarEvolution(profile);
+  const equipped = selectedCosmetic?.unlocked ? selectedCosmetic : profile.cosmetics.find((cosmetic) => cosmetic.unlocked) ?? profile.cosmetics[0];
 
   return (
-    <div className={`${large ? "avatarStage large" : "avatarStage"} ${evolution.stage.toLowerCase()} ${evolution.dominant.toLowerCase()}`}>
+    <div className={`${large ? "avatarStage large" : "avatarStage"} ${profile.gender.toLowerCase()} ${evolution.stage.toLowerCase()} ${evolution.dominant.toLowerCase()}`}>
       <div className="avatarGlow" />
       <div className="avatarModel">
         <div className="avatarShadow" />
@@ -938,7 +1107,7 @@ function AvatarStage({ profile, selectedCosmetic, large = false }: { profile: Us
           <div className="avatarAura" />
         </div>
         <strong>{profile.name}</strong>
-        <span>{selectedCosmetic?.name ?? profile.cosmetics[0]?.name} / {evolution.stage}</span>
+        <span>{equipped?.name ?? "Training Wraps"} / {evolution.stage}</span>
       </div>
     </div>
   );

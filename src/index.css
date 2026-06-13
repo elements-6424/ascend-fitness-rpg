@@ -301,6 +301,39 @@ button {
   align-content: start;
 }
 
+.authSwitch {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.authSwitch button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--soft-text);
+  background: transparent;
+  font-weight: 900;
+}
+
+.authSwitch button.active {
+  color: #07120f;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+
+.formError {
+  border: 1px solid rgba(255, 143, 171, 0.46);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--danger);
+  background: rgba(255, 143, 171, 0.08);
+  font-weight: 800;
+}
+
 .choiceGrid {
   display: grid;
   gap: 10px;
@@ -716,31 +749,36 @@ button {
   opacity: 0.1;
 }
 
-.avatarStage.initiate .avatarBody {
+.avatarStage.beginner .avatarBody {
   transform: scale(1.03);
   border-color: rgba(117, 244, 200, 0.42);
 }
 
-.avatarStage.adept .avatarBody {
+.avatarStage.disciplined .avatarBody,
+.avatarStage.dedicated .avatarBody {
   transform: scale(1.08);
   box-shadow: 0 22px 60px rgba(117, 244, 200, 0.16);
 }
 
-.avatarStage.vanguard .avatarBody,
-.avatarStage.ascendant .avatarBody {
+.avatarStage.elite .avatarBody,
+.avatarStage.champion .avatarBody,
+.avatarStage.legend .avatarBody {
   transform: scale(1.13);
   border-color: rgba(255, 209, 102, 0.55);
   box-shadow: 0 28px 80px rgba(255, 209, 102, 0.18);
 }
 
-.avatarStage.adept .avatarAura,
-.avatarStage.vanguard .avatarAura,
-.avatarStage.ascendant .avatarAura {
+.avatarStage.disciplined .avatarAura,
+.avatarStage.dedicated .avatarAura,
+.avatarStage.elite .avatarAura,
+.avatarStage.champion .avatarAura,
+.avatarStage.legend .avatarAura {
   opacity: 0.75;
 }
 
-.avatarStage.vanguard .avatarCore::before,
-.avatarStage.ascendant .avatarCore::before {
+.avatarStage.elite .avatarCore::before,
+.avatarStage.champion .avatarCore::before,
+.avatarStage.legend .avatarCore::before {
   content: "";
   position: absolute;
   top: -10px;
@@ -752,7 +790,7 @@ button {
   background: linear-gradient(90deg, transparent, var(--accent-3), transparent);
 }
 
-.avatarStage.ascendant .avatarCore::after {
+.avatarStage.legend .avatarCore::after {
   content: "";
   position: absolute;
   inset: -14px;
@@ -944,8 +982,7 @@ button {
 }
 
 .eventPanel p,
-.coachPanel p,
-.bossArena p {
+.coachPanel p {
   color: var(--soft-text);
   line-height: 1.6;
 }
@@ -1075,11 +1112,26 @@ button {
 
 .cosmetic.locked {
   opacity: 0.58;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
 }
 
 .cosmetic em {
   color: var(--accent-3);
   font-style: normal;
+}
+
+.lockBadge {
+  width: max-content;
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 0.76rem;
 }
 
 .exerciseItem,
@@ -1107,6 +1159,48 @@ button {
   margin-top: 16px;
 }
 
+.customBuilder {
+  display: grid;
+  gap: 14px;
+}
+
+.customControls {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.2fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.customControls label {
+  display: grid;
+  gap: 7px;
+  color: var(--soft-text);
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+
+.customControls input,
+.customControls select {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  padding: 0 12px;
+  outline: none;
+}
+
+.customControls input:focus,
+.customControls select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(117, 244, 200, 0.16);
+}
+
+.customExerciseStack {
+  display: grid;
+  gap: 10px;
+}
+
 .questBoard {
   align-items: stretch;
 }
@@ -1124,26 +1218,6 @@ button {
 
 .achievement.unlocked {
   outline: 1px solid rgba(117, 244, 200, 0.4);
-}
-
-.bossArena {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: 20px;
-  align-items: center;
-}
-
-.bossOrb {
-  width: 160px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  background:
-    radial-gradient(circle, rgba(255, 143, 171, 0.34), transparent 58%),
-    var(--surface);
-  color: var(--danger);
 }
 
 .standing {
@@ -1244,7 +1318,51 @@ button {
   right: 7px;
   height: 28px;
   border-radius: 28px 28px 12px 12px;
-  background: linear-gradient(135deg, #192234, #4c5f8d);
+  background: linear-gradient(135deg, #141923, #29344f);
+  box-shadow: 0 8px 0 rgba(10, 14, 22, 0.65);
+}
+
+.avatarStage.male .characterHead {
+  width: 80px;
+  border-radius: 32px 32px 30px 30px;
+}
+
+.avatarStage.male .characterHead::after {
+  content: "";
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 14px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(40, 28, 24, 0.5);
+}
+
+.avatarStage.female .characterHead {
+  width: 76px;
+  border-radius: 36px 36px 32px 32px;
+}
+
+.avatarStage.female .characterHair {
+  top: -9px;
+  left: 2px;
+  right: 2px;
+  height: 34px;
+  border-radius: 32px 32px 18px 18px;
+  background: linear-gradient(135deg, #111827, #4b2f53);
+}
+
+.avatarStage.female .characterHair::after {
+  content: "";
+  position: absolute;
+  right: -12px;
+  top: 18px;
+  width: 22px;
+  height: 70px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #171827, #4b2f53);
+  transform: rotate(-13deg);
+  box-shadow: inset -8px -8px 0 rgba(0, 0, 0, 0.16);
 }
 
 .characterFace {
@@ -1276,6 +1394,14 @@ button {
   width: 184px;
   height: 230px;
   transform-style: preserve-3d;
+}
+
+.avatarStage.male .characterTorso {
+  transform: scaleX(1.08);
+}
+
+.avatarStage.female .characterTorso {
+  transform: scaleX(0.94);
 }
 
 .chestPlate {
@@ -1427,29 +1553,38 @@ button {
   opacity: 0.08;
 }
 
-.avatarStage.initiate .avatarModel {
+.avatarStage.beginner .avatarModel {
   transform: rotateX(4deg) rotateY(-7deg) scale(1.04);
 }
 
-.avatarStage.adept .avatarModel {
+.avatarStage.disciplined .avatarModel {
   transform: rotateX(4deg) rotateY(-7deg) scale(1.08);
   filter: drop-shadow(0 20px 38px rgba(117, 244, 200, 0.18));
 }
 
-.avatarStage.vanguard .avatarModel,
-.avatarStage.ascendant .avatarModel {
+.avatarStage.dedicated .avatarModel {
+  transform: rotateX(4deg) rotateY(-7deg) scale(1.1);
+  filter: drop-shadow(0 22px 42px rgba(255, 209, 102, 0.14));
+}
+
+.avatarStage.elite .avatarModel,
+.avatarStage.champion .avatarModel,
+.avatarStage.legend .avatarModel {
   transform: rotateX(4deg) rotateY(-7deg) scale(1.13);
   filter: drop-shadow(0 28px 54px rgba(255, 209, 102, 0.22));
 }
 
-.avatarStage.adept .avatarAura,
-.avatarStage.vanguard .avatarAura,
-.avatarStage.ascendant .avatarAura {
+.avatarStage.disciplined .avatarAura,
+.avatarStage.dedicated .avatarAura,
+.avatarStage.elite .avatarAura,
+.avatarStage.champion .avatarAura,
+.avatarStage.legend .avatarAura {
   opacity: 0.75;
 }
 
-.avatarStage.vanguard .chestPlate::before,
-.avatarStage.ascendant .chestPlate::before {
+.avatarStage.elite .chestPlate::before,
+.avatarStage.champion .chestPlate::before,
+.avatarStage.legend .chestPlate::before {
   content: "";
   position: absolute;
   top: -18px;
@@ -1461,12 +1596,45 @@ button {
   background: linear-gradient(90deg, transparent, var(--accent-3), transparent);
 }
 
-.avatarStage.ascendant .characterTorso::after {
+.avatarStage.champion .characterTorso::after,
+.avatarStage.legend .characterTorso::after {
   content: "";
   position: absolute;
   inset: -24px 10px 0;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.avatarStage.dedicated .pauldron,
+.avatarStage.elite .pauldron,
+.avatarStage.champion .pauldron,
+.avatarStage.legend .pauldron {
+  background: linear-gradient(135deg, var(--accent-3), #30210e);
+}
+
+.avatarStage.elite .avatarGlow {
+  background: radial-gradient(circle, rgba(165, 116, 255, 0.45), rgba(117, 244, 200, 0.12) 42%, transparent 70%);
+}
+
+.avatarStage.champion .avatarGlow {
+  background: radial-gradient(circle, rgba(255, 167, 64, 0.48), rgba(255, 209, 102, 0.16) 42%, transparent 70%);
+}
+
+.avatarStage.legend .avatarGlow {
+  background: radial-gradient(circle, rgba(255, 75, 75, 0.52), rgba(255, 209, 102, 0.2) 42%, transparent 70%);
+}
+
+.avatarStage.elite .chestPlate,
+.avatarStage.champion .chestPlate,
+.avatarStage.legend .chestPlate {
+  border-color: rgba(255, 209, 102, 0.48);
+}
+
+.avatarStage.legend .chestPlate {
+  box-shadow:
+    inset -16px -16px 0 rgba(0, 0, 0, 0.16),
+    0 24px 44px rgba(0, 0, 0, 0.26),
+    0 0 36px rgba(255, 75, 75, 0.3);
 }
 
 .avatarStage.strength .chestPlate,
@@ -1550,7 +1718,6 @@ button {
 
   .heroPanel,
   .twoColumn,
-  .bossArena,
   .signupShell {
     grid-template-columns: 1fr;
   }
@@ -1655,11 +1822,11 @@ button {
     justify-self: start;
   }
 
-  .bossOrb {
-    width: 130px;
+  .formGrid {
+    grid-template-columns: 1fr;
   }
 
-  .formGrid {
+  .customControls {
     grid-template-columns: 1fr;
   }
 
