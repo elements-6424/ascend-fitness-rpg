@@ -10,6 +10,8 @@ export type ActivityStat =
 export type QuestCadence = "Daily" | "Weekly" | "Event";
 export type QuestRewardType = "XP" | "Coins" | "Cosmetic" | "Title" | "Loot";
 export type AchievementRarity = "Common" | "Rare" | "Epic" | "Legendary";
+export type FitnessGoal = "Strength" | "Muscle" | "Weight loss" | "Endurance" | "General fitness";
+export type ExperienceLevel = "Beginner" | "Intermediate" | "Advanced";
 
 export interface AvatarCosmetic {
   id: string;
@@ -21,8 +23,15 @@ export interface AvatarCosmetic {
 }
 
 export interface UserProfile {
+  id: string;
   name: string;
+  email: string;
   archetype: string;
+  goal: FitnessGoal;
+  experience: ExperienceLevel;
+  availableDays: number;
+  equipment: string;
+  injuries: string;
   level: number;
   xp: number;
   xpToNextLevel: number;
@@ -32,6 +41,16 @@ export interface UserProfile {
   stats: Record<ActivityStat, number>;
   titles: string[];
   cosmetics: AvatarCosmetic[];
+}
+
+export interface SignUpForm {
+  name: string;
+  email: string;
+  goal: FitnessGoal;
+  experience: ExperienceLevel;
+  availableDays: number;
+  equipment: string;
+  injuries: string;
 }
 
 export interface ExerciseSet {

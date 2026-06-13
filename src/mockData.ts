@@ -1,8 +1,15 @@
 import type { Achievement, BossEvent, FriendActivity, LeagueStanding, ProgressMetric, Quest, UserProfile, Workout } from "./types";
 
 export const initialProfile: UserProfile = {
+  id: "demo-maya",
   name: "Maya Sol",
+  email: "maya@example.com",
   archetype: "Guardian Sprinter",
+  goal: "Strength",
+  experience: "Advanced",
+  availableDays: 5,
+  equipment: "Full gym",
+  injuries: "None",
   level: 27,
   xp: 6840,
   xpToNextLevel: 9000,
