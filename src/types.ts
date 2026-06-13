@@ -1,0 +1,114 @@
+export type ActivityStat =
+  | "Strength"
+  | "Power"
+  | "Endurance"
+  | "Stamina"
+  | "Vitality"
+  | "Flexibility"
+  | "Agility";
+
+export type QuestCadence = "Daily" | "Weekly" | "Event";
+export type QuestRewardType = "XP" | "Coins" | "Cosmetic" | "Title" | "Loot";
+export type AchievementRarity = "Common" | "Rare" | "Epic" | "Legendary";
+
+export interface AvatarCosmetic {
+  id: string;
+  name: string;
+  slot: "Armour" | "Clothing" | "Hairstyle" | "Weapon" | "Pet" | "Animation" | "Emote" | "Title";
+  rarity: AchievementRarity;
+  unlocked: boolean;
+  source: string;
+}
+
+export interface UserProfile {
+  name: string;
+  archetype: string;
+  level: number;
+  xp: number;
+  xpToNextLevel: number;
+  coins: number;
+  streak: number;
+  recoveryScore: number;
+  stats: Record<ActivityStat, number>;
+  titles: string[];
+  cosmetics: AvatarCosmetic[];
+}
+
+export interface ExerciseSet {
+  id: string;
+  exercise: string;
+  sets: number;
+  reps?: number;
+  weightKg?: number;
+  distanceKm?: number;
+  timeMin?: number;
+  restSec: number;
+  tempo?: string;
+  method?: "Straight" | "Superset" | "Circuit" | "Dropset";
+  notes?: string;
+}
+
+export interface Workout {
+  id: string;
+  name: string;
+  category: string;
+  durationMin: number;
+  intensity: "Light" | "Moderate" | "Hard";
+  publicRating: number;
+  exercises: ExerciseSet[];
+}
+
+export interface Quest {
+  id: string;
+  title: string;
+  cadence: QuestCadence;
+  progress: number;
+  target: number;
+  rewardType: QuestRewardType;
+  reward: string;
+  linkedMetric: "workouts" | "steps" | "volume" | "hydration" | "mobility" | "distance";
+}
+
+export interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  rarity: AchievementRarity;
+  unlocked: boolean;
+  progress: number;
+  target: number;
+}
+
+export interface FriendActivity {
+  id: string;
+  name: string;
+  action: string;
+  xp: number;
+  timeAgo: string;
+}
+
+export interface BossEvent {
+  name: string;
+  region: string;
+  health: number;
+  maxHealth: number;
+  contribution: number;
+  reward: string;
+  endsIn: string;
+}
+
+export interface LeagueStanding {
+  rank: number;
+  name: string;
+  tier: string;
+  score: number;
+  change: number;
+}
+
+export interface ProgressMetric {
+  label: string;
+  strength: number;
+  endurance: number;
+  consistency: number;
+  recovery: number;
+}
