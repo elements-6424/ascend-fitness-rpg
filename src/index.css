@@ -1659,6 +1659,94 @@ button {
     linear-gradient(135deg, #1d4b43, #10231f);
 }
 
+.avatarStage {
+  --avatar-x: 0%;
+  gap: 8px;
+  perspective: none;
+}
+
+.avatarStage.disciplined {
+  --avatar-x: 20%;
+}
+
+.avatarStage.dedicated {
+  --avatar-x: 40%;
+}
+
+.avatarStage.elite {
+  --avatar-x: 60%;
+}
+
+.avatarStage.champion {
+  --avatar-x: 80%;
+}
+
+.avatarStage.legend {
+  --avatar-x: 100%;
+}
+
+.avatarArtFrame {
+  position: relative;
+  width: 152px;
+  height: 330px;
+  display: grid;
+  place-items: stretch;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #050912;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.28);
+}
+
+.avatarStage.large .avatarArtFrame {
+  width: min(78vw, 214px);
+  height: min(74vh, 500px);
+  min-height: 420px;
+}
+
+.friendCard .avatarArtFrame,
+.friendProfile .avatarArtFrame {
+  width: 96px;
+  height: 220px;
+  justify-self: center;
+}
+
+.avatarArt {
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-size: 600% 100%;
+  background-position: var(--avatar-x) center;
+  image-rendering: auto;
+}
+
+.avatarStage.male .avatarArt {
+  background-image: url("/avatars/male-progression.png");
+}
+
+.avatarStage.female .avatarArt {
+  background-image: url("/avatars/female-progression.png");
+}
+
+.avatarCaption {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+}
+
+.avatarCaption strong {
+  font-size: 1.05rem;
+}
+
+.avatarStage.large .avatarCaption strong {
+  font-size: 1.22rem;
+}
+
+.avatarCaption span {
+  color: var(--muted-text);
+  font-size: 0.82rem;
+}
+
 @media (max-width: 1120px) {
   .shell {
     grid-template-columns: 88px minmax(0, 1fr);

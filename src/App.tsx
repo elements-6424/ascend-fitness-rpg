@@ -1076,36 +1076,14 @@ function AvatarStage({ profile, selectedCosmetic, large = false }: { profile: Us
 
   return (
     <div className={`${large ? "avatarStage large" : "avatarStage"} ${profile.gender.toLowerCase()} ${evolution.stage.toLowerCase()} ${evolution.dominant.toLowerCase()}`}>
-      <div className="avatarGlow" />
-      <div className="avatarModel">
-        <div className="avatarShadow" />
-        <div className="characterHead">
-          <div className="characterHair" />
-          <div className="characterFace">
-            <span />
-            <span />
-          </div>
-        </div>
-        <div className="characterNeck" />
-        <div className="characterTorso">
-          <div className="chestPlate">
-            <Shield size={large ? 34 : 24} />
-          </div>
-          <div className="pauldron left" />
-          <div className="pauldron right" />
-          <div className="arm upper left" />
-          <div className="arm upper right" />
-          <div className="arm lower left" />
-          <div className="arm lower right" />
-          <div className="gauntlet left" />
-          <div className="gauntlet right" />
-          <div className="belt" />
-          <div className="leg left" />
-          <div className="leg right" />
-          <div className="boot left" />
-          <div className="boot right" />
-          <div className="avatarAura" />
-        </div>
+      <div className="avatarArtFrame">
+        <div
+          className="avatarArt"
+          role="img"
+          aria-label={`${profile.gender} ${evolution.stage} ASCEND character model`}
+        />
+      </div>
+      <div className="avatarCaption">
         <strong>{profile.name}</strong>
         <span>{equipped?.name ?? "Training Wraps"} / {evolution.stage}</span>
       </div>
